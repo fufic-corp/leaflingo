@@ -66,7 +66,8 @@ const navItemsUser = [
 
 const navItemsAdmin = [
     ...navItemsUser,
-    { href: '/admin/tasks/add', label: 'Admin', icon: 'tabler:shield' },
+    { href: '/admin/tasks/add', label: 'Add tasks', icon: 'tabler:shield' },
+    { href: '/admin/words/add', label: 'Add words', icon: 'tabler:language' },
 ];
 
 const navItems = computed(() =>
