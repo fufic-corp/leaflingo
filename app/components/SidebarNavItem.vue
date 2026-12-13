@@ -26,11 +26,15 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
-    href: string;
-    label: string;
-    icon?: string;
-    image?: string;
-    badge?: boolean;
-}>();
+withDefaults(
+    defineProps<{
+        href: string;
+        label: string;
+        icon?: string;
+        image?: string;
+        badge?: boolean;
+        showLabel?: boolean;
+    }>(),
+    { showLabel: true },
+);
 </script>
