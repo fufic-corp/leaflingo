@@ -107,7 +107,7 @@
                 </div>
             </section>
 
-            <div class="sticky bottom-0 -mx-8 flex items-center gap-4 border-t border-neutral-100 bg-white/95 px-8 py-4 backdrop-blur">
+            <div class="sticky bottom-0 -mx-4 flex items-center gap-4 border-t border-neutral-100 bg-white/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <button class="btn px-6 py-3" :disabled="saving || !selected.size || !form.title.trim()">
                     Assign {{ selected.size }} {{ selected.size === 1 ? 'task' : 'tasks' }}
                 </button>

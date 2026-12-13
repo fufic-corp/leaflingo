@@ -26,7 +26,7 @@
 
         <!-- Material (по желанию) -->
         <fieldset
-            class="flex flex-col gap-3 rounded-xl border border-slate-200 p-4"
+            class="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-4"
         >
             <label class="flex items-center gap-2">
                 Material:
@@ -87,7 +87,7 @@
 
         <!-- Questions -->
         <fieldset
-            class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4"
+            class="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 p-4"
         >
             <legend class="px-1 text-sm text-slate-500">Questions</legend>
 
@@ -96,10 +96,10 @@
                 :key="ti"
                 class="flex flex-col gap-2 rounded-lg border border-slate-200 p-3"
             >
-                <div class="flex gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <input
                         v-model="task.task_text"
-                        class="input flex-1"
+                        class="input min-w-0 flex-1 basis-full sm:basis-0"
                         placeholder="Question"
                     />
                     <select v-model="task.type">
@@ -121,7 +121,7 @@
                     >
                         <input
                             v-model="opt.text"
-                            class="input flex-1"
+                            class="input min-w-0 flex-1"
                             placeholder="Option"
                         />
                         <label class="flex items-center gap-1 whitespace-nowrap">
@@ -166,7 +166,7 @@
                         >
                         <input
                             v-model="task.accepts[n - 1]"
-                            class="input flex-1"
+                            class="input min-w-0 flex-1"
                             placeholder="Accepted answers, comma-separated"
                         />
                     </div>

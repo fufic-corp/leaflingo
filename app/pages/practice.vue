@@ -1,7 +1,7 @@
 <template>
-    <div class="mx-auto flex w-full max-w-8xl flex-col gap-10 p-6">
+    <div class="mx-auto flex w-full max-w-8xl flex-col gap-8 sm:gap-10 lg:p-6">
         <!-- Header -->
-        <div class="flex flex-wrap items-end gap-8">
+        <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
             <div class="text-left">
                 <p class="text-sm font-medium text-neutral-400">
                     {{ dateLabel }}
@@ -49,7 +49,8 @@
             v-if="sessionStore.loading && !sessionStore.session"
             class="h-32 w-full animate-pulse rounded-3xl bg-neutral-100"
         />
-        <div v-else class="flex w-full gap-1.5">
+        <!-- на телефоне сетка 3 колонки, с sm — одна полоса с шириной по времени -->
+        <div v-else class="grid w-full grid-cols-3 gap-1.5 sm:flex">
             <component
                 :is="p.state !== 'soon' ? NuxtLink : 'div'"
                 v-for="p in trackParts"
@@ -59,7 +60,7 @@
                         ? `/session/daily?part=${p.key}`
                         : undefined
                 "
-                class="flex h-32 min-w-16 basis-0 flex-col items-center justify-center gap-1.5 rounded-lg first:rounded-l-3xl last:rounded-r-3xl"
+                class="flex h-24 flex-col items-center justify-center gap-1.5 rounded-2xl sm:h-32 sm:min-w-16 sm:basis-0 sm:rounded-lg sm:first:rounded-l-3xl sm:last:rounded-r-3xl"
                 :class="trackClass(p)"
                 :style="{ flexGrow: p.minutes }"
             >

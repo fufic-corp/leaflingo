@@ -15,7 +15,7 @@
 
         <!-- Words -->
         <fieldset
-            class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4"
+            class="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 p-4"
         >
             <legend class="px-1 text-sm text-slate-500">Words</legend>
 
@@ -28,7 +28,7 @@
                 <div class="flex gap-2">
                     <input
                         v-model="w.word"
-                        class="input flex-1"
+                        class="input min-w-0 flex-1"
                         placeholder="Word"
                     />
                     <button
@@ -74,7 +74,7 @@
                         </select>
                         <input
                             v-model="t.value"
-                            class="input flex-1"
+                            class="input min-w-0 flex-1"
                             :placeholder="`Translation (${t.lang})`"
                         />
                         <button
