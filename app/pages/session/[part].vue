@@ -36,10 +36,15 @@
         </div>
 
         <!-- Writing: свободная тренировка -->
-        <WritingTask
-            v-if="part === 'writing'"
-            class="mx-auto w-full max-w-2xl py-8"
-        />
+        <template v-if="part === 'writing'">
+            <TaskStartGate
+                v-if="showStartGate"
+                :label="currentLabel"
+                :minutes="writingMinutes"
+                @start="timedStarted = true"
+            />
+            <WritingTask v-else class="mx-auto w-full max-w-2xl py-8" />
+        </template>
 
         <!-- Дневная сессия: куски по порядку -->
         <template v-else-if="isDaily">
@@ -80,9 +85,17 @@
             </div>
 
             <!-- Кусок writing -->
+            <TaskStartGate
+                v-else-if="currentKey === 'writing' && showStartGate"
+                :label="currentLabel"
+                :minutes="writingMinutes"
+                @start="timedStarted = true"
+            />
             <template v-else-if="currentKey === 'writing'">
                 <WritingTask
-                    :topic="dailyTopic"
+                    :task="dailyWriting?.task"
+                    :prompt-id="dailyWriting?.prompt_id"
+                    :topic="dailyWriting?.topic"
                     class="mx-auto w-full max-w-2xl py-8"
                     @done="onWritingDone"
                 />
@@ -157,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { findWritingType, writingTypes } from '#shared/utils/writing';
 import type { Database } from '~/types/database.types';
 import type { QuizRawItem } from '~/stores/quiz';
 
@@ -230,9 +244,28 @@ const nextLabel = computed(() => {
     const key = playlist.value[playIdx.value + 1];
     return key ? PART_LABELS[key] : '';
 });
-const dailyTopic = computed(
-    () => sessionStore.parts.find(p => p.key === 'writing')?.topic,
+const dailyWriting = computed(() =>
+    sessionStore.parts.find(p => p.key === 'writing'),
 );
+
+// Части с таймером: сначала экран «Do you want to start?», само задание
+// (и его таймер — WritingTask запускает его при монтировании) — после Start.
+const TIMED_PARTS = ['writing', 'speaking'];
+const timedStarted = ref(false);
+const showStartGate = computed(() => {
+    const key = isDaily.value ? currentKey.value : part.value;
+    return !!key && TIMED_PARTS.includes(key) && !timedStarted.value;
+});
+
+// Лимит для стартового экрана. В свободной тренировке тип выбирается уже
+// внутри задания, поэтому время известно, только если тип один.
+const writingMinutes = computed(() => {
+    if (isDaily.value)
+        return findWritingType(examStore.exam, dailyWriting.value?.task)
+            .minutes;
+    const types = writingTypes(examStore.exam);
+    return types.length === 1 ? types[0]!.minutes : undefined;
+});
 
 const currentLabel = computed(() => {
     if (!isDaily.value) return PART_LABELS[part.value];
@@ -282,6 +315,7 @@ watch(finished, val => {
 });
 
 async function load() {
+    timedStarted.value = false;
     if (part.value === 'writing') return;
     if (isDaily.value) return initDaily();
 
@@ -325,6 +359,7 @@ async function initDaily() {
 
 async function loadCurrentPart() {
     writingDone.value = false;
+    timedStarted.value = false;
     const key = currentKey.value;
     if (!key || key === 'writing') return;
 

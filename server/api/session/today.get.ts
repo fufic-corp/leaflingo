@@ -5,7 +5,11 @@
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { EXAMS } from '#shared/utils/exams';
-import { WRITING_TOPICS } from '#shared/utils/topics';
+import {
+    randomWritingPrompt,
+    writingPromptText,
+    writingTypes,
+} from '#shared/utils/writing';
 import type { Database, Json } from '../../../app/types/database.types';
 
 const VALID_EXAMS: readonly string[] = EXAMS;
@@ -13,8 +17,9 @@ const VALID_EXAMS: readonly string[] = EXAMS;
 // Сессия собирается под бюджет времени, а не под число вопросов.
 // Оценки в секундах: на вопрос по его типу + на знакомство с материалом
 // блока. Посчитанные минуты сохраняются в кусках и питают трек на фронте.
-const SESSION_BUDGET_SEC = 40 * 60;
-const WRITING_SEC = 10 * 60;
+// Writing идёт сверх бюджета квизов: его время — как в реальном экзамене
+// (shared/utils/writing.ts), поэтому сессия IELTS/TestDaF длиннее TOEFL.
+const QUIZ_BUDGET_SEC = 30 * 60;
 
 const TASK_SEC: Record<string, number> = {
     single_choice: 40,
@@ -47,7 +52,15 @@ type Bucket = { blocks: Item[]; singles: Item[] };
 
 export type SessionPart =
     | { key: QuizSkill; task_ids: number[]; minutes: number }
-    | { key: 'writing'; topic: string; minutes: number };
+    | {
+          key: 'writing';
+          // тип текста и задание из shared/utils/writing.ts
+          task: string;
+          prompt_id: string;
+          // текст задания — для старых клиентов и как запасной вариант
+          topic: string;
+          minutes: number;
+      };
 
 function shuffle<T>(arr: T[]): T[] {
     const a = [...arr];
@@ -151,14 +164,13 @@ export default defineEventHandler(async event => {
         buckets[skill].blocks = [...blockMaps[skill].values()];
     }
 
-    // Бюджет квиз-кусков: всё, что осталось после writing, поровну между
-    // скиллами, у которых есть задания. Пустые куски в сессию не попадают.
+    // Бюджет квиз-кусков поровну между скиллами, у которых есть задания.
+    // Пустые куски в сессию не попадают.
     const availableSkills = QUIZ_SKILLS.filter(
         k => buckets[k].blocks.length || buckets[k].singles.length,
     );
     const quizBudget = availableSkills.length
-        ? Math.max(0, SESSION_BUDGET_SEC - WRITING_SEC) /
-          availableSkills.length
+        ? QUIZ_BUDGET_SEC / availableSkills.length
         : 0;
 
     const parts: SessionPart[] = [];
@@ -171,12 +183,16 @@ export default defineEventHandler(async event => {
                 minutes: Math.max(1, Math.round(sec / 60)),
             });
     }
+    // Writing: случайный тип текста экзамена (у TOEFL — письмо или дискуссия).
+    const types = writingTypes(exam);
+    const type = types[Math.floor(Math.random() * types.length)]!;
+    const prompt = randomWritingPrompt(type);
     parts.push({
         key: 'writing',
-        topic: WRITING_TOPICS[
-            Math.floor(Math.random() * WRITING_TOPICS.length)
-        ]!,
-        minutes: Math.round(WRITING_SEC / 60),
+        task: type.key,
+        prompt_id: prompt.id,
+        topic: writingPromptText(prompt),
+        minutes: type.minutes,
     });
 
     const { data: created, error } = await client
