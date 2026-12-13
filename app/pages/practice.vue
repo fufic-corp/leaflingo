@@ -74,6 +74,38 @@
             </component>
         </div>
 
+        <!-- Слова на повторение (SM-2): 2 плитки по 1/4 ширины секции -->
+        <div v-if="words?.review.length" class="mt-4 flex flex-col gap-4">
+            <h2 class="text-lg font-bold tracking-tight text-neutral-900">
+                Words to review
+            </h2>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div
+                    v-for="w in words.review"
+                    :key="w.id"
+                    class="flex flex-col gap-1.5 rounded-2xl bg-violet-50 p-5 text-violet-900"
+                >
+                    <span
+                        class="flex items-center gap-1.5 text-xs font-semibold"
+                        :class="
+                            isDue(w.due_at)
+                                ? 'text-violet-600'
+                                : 'text-violet-400'
+                        "
+                    >
+                        <Icon name="tabler:repeat" :size="14" />
+                        {{ dueLabel(w.due_at) }}
+                    </span>
+                    <p class="text-xl font-bold tracking-tight break-words">
+                        {{ w.word }}
+                    </p>
+                    <p class="line-clamp-4 text-sm leading-6 text-violet-900/70">
+                        {{ w.description }}
+                    </p>
+                </div>
+            </div>
+        </div>
+
         <!-- Free practice -->
         <div class="mt-4 flex flex-col gap-4">
             <h2 class="text-lg font-bold tracking-tight text-neutral-900">
@@ -92,8 +124,20 @@
                         {{ skill.label }}
                     </span>
                 </NuxtLink>
+
+                <!-- Слова: тест на 10 случайных слов (с приоритетом повторения) -->
+                <NuxtLink
+                    to="/session/words"
+                    class="group flex flex-col items-start gap-3 rounded-2xl bg-violet-50 p-5 text-violet-700 transition-all duration-150 hover:-translate-y-0.5 hover:bg-violet-100"
+                >
+                    <Icon name="tabler:cards" :size="26" />
+                    <span class="text-[15px] font-semibold">10 words</span>
+                </NuxtLink>
             </div>
         </div>
+
+        <!-- Напоминания: слова на повторение (SM-2), максимум 2 за визит -->
+        <WordReminders :words="words?.reminders ?? []" />
     </div>
 </template>
 
@@ -223,9 +267,53 @@ const buttonLabel = computed(() =>
     sessionStore.started ? 'Continue' : 'Start session',
 );
 
-onMounted(() => sessionStore.fetchToday(examStore.exam));
+// --- слова ---
+type WordCard = {
+    id: number;
+    word: string;
+    description: string;
+    topic: string | null;
+};
+type WordsOverview = {
+    review: (WordCard & { due_at: string | null })[];
+    dueCount: number;
+    reminders: WordCard[];
+};
+
+const words = ref<WordsOverview | null>(null);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isDue(dueAt: string | null) {
+    return !dueAt || new Date(dueAt).getTime() <= Date.now();
+}
+
+function dueLabel(dueAt: string | null) {
+    if (isDue(dueAt)) return 'Review now';
+    const days = Math.ceil((new Date(dueAt!).getTime() - Date.now()) / DAY_MS);
+    return `Review in ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+async function fetchWords(exam: string) {
+    try {
+        words.value = await $fetch<WordsOverview>('/api/words/overview', {
+            query: { exam },
+        });
+    } catch (err) {
+        console.error('words overview load failed:', err);
+        words.value = null;
+    }
+}
+
+onMounted(() => {
+    sessionStore.fetchToday(examStore.exam);
+    fetchWords(examStore.exam);
+});
 watch(
     () => examStore.exam,
-    exam => sessionStore.fetchToday(exam),
+    exam => {
+        sessionStore.fetchToday(exam);
+        fetchWords(exam);
+    },
 );
 </script>

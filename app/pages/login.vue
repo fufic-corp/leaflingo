@@ -123,6 +123,8 @@ async function login() {
         error.value = err.message;
         return;
     }
-    navigateTo('/', { replace: true });
+    // Вернуть туда, куда шёл до логина (например, по ссылке-приглашению).
+    const redirect = useSupabaseCookieRedirect().pluck();
+    navigateTo(redirect || '/', { replace: true });
 }
 </script>

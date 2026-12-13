@@ -15,6 +15,10 @@
         @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50;
     }
 
+    .btn-ghost {
+        @apply inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
     .input {
         @apply rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base text-neutral-800 outline-none transition-all placeholder:text-neutral-400  focus:ring-4 focus:ring-emerald-500/10;
     }

@@ -7,7 +7,7 @@
             @click="emit('update:open', !open)"
         >
             <span class="flex h-4 shrink-0 overflow-hidden rounded-[3px]">
-                <Icon :name="store.current.flag" class="h-4! w-5.5!" />
+                <Icon :name="store.currentExam.flag ?? store.current.flag" class="h-4! w-5.5!" />
             </span>
             {{ store.currentExam.label }}
             <Icon
@@ -33,7 +33,7 @@
                 <span
                     class="flex h-4.5 shrink-0 overflow-hidden rounded-[4px]"
                 >
-                    <Icon :name="alt.lang.flag" class="h-4.5! w-6!" />
+                    <Icon :name="alt.ex.flag ?? alt.lang.flag" class="h-4.5! w-6!" />
                 </span>
                 {{ alt.ex.label }}
             </button>

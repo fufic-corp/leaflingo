@@ -1,6 +1,17 @@
 <template>
     <div v-if="current" class="flex flex-col gap-6">
-        <div>
+        <!-- Слово: крупно + подсказка, что выбрать -->
+        <div v-if="isWord">
+            <p class="text-sm font-medium text-neutral-400">
+                Choose the correct meaning
+            </p>
+            <p
+                class="mt-1 text-4xl font-bold tracking-tight text-neutral-900"
+            >
+                {{ current.task.task_text }}
+            </p>
+        </div>
+        <div v-else>
             <p class="text-xl font-semibold leading-snug text-neutral-900">
                 {{ current.task.task_text }}
             </p>
@@ -108,6 +119,8 @@ const {
     currentParts,
 } = storeToRefs(quiz);
 const { toggle, primaryAction, isBlankCorrect } = quiz;
+
+const isWord = computed(() => current.value?.task.type === 'word');
 
 const isMultiple = computed(
     () => current.value?.task.type === 'multiple_choice',

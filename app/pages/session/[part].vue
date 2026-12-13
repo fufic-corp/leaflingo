@@ -112,7 +112,7 @@
             </template>
         </template>
 
-        <!-- Свободная тренировка: reading / listening -->
+        <!-- Свободная тренировка: reading / listening / words -->
         <template v-else>
             <div
                 v-if="loading"
@@ -130,7 +130,11 @@
                 class="flex flex-1 flex-col items-center justify-center gap-4"
             >
                 <p class="text-sm text-neutral-500">
-                    No tasks for this exam yet.
+                    {{
+                        part === 'words'
+                            ? 'No words for this exam yet.'
+                            : 'No tasks for this exam yet.'
+                    }}
                 </p>
                 <NuxtLink to="/practice" class="btn">
                     Back to practice
@@ -158,6 +162,7 @@ import type { QuizRawItem } from '~/stores/quiz';
 
 // Единая страница прохождения: /session/reading и /session/listening —
 // свободная тренировка на случайных заданиях, /session/writing — эссе,
+// /session/words — тест на 10 слов (SM-2 повторение, ?topic= — тема),
 // /session/daily — плеер дневной сессии: идёт по кускам сохранённого на
 // день плана (весь план или один кусок через ?part=), отмечая прогресс.
 
@@ -166,12 +171,13 @@ const PART_LABELS: Record<string, string> = {
     reading: 'Reading',
     listening: 'Listening',
     writing: 'Writing',
+    words: 'Words',
 };
-type PartKey = 'daily' | 'reading' | 'listening' | 'writing';
+type PartKey = 'daily' | 'reading' | 'listening' | 'writing' | 'words';
 
 definePageMeta({
     validate: route =>
-        ['daily', 'reading', 'listening', 'writing'].includes(
+        ['daily', 'reading', 'listening', 'writing', 'words'].includes(
             route.params.part as string,
         ),
 });
@@ -280,6 +286,11 @@ async function load() {
     if (isDaily.value) return initDaily();
 
     loading.value = true;
+    if (part.value === 'words') {
+        quiz.start(await loadWords(), { record: recordWordAnswer });
+        loading.value = false;
+        return;
+    }
     quiz.start(await loadBySkill(part.value as 'reading' | 'listening'));
     loading.value = false;
 }
@@ -356,6 +367,49 @@ async function loadTasksByIds(ids: number[]): Promise<QuizRawItem[]> {
         .map(id => byId.get(id))
         .filter((t): t is TaskRow => !!t)
         .map(t => ({ task: t, material: t.materials ?? null }));
+}
+
+// --- слова ---
+
+type WordQuestion = {
+    id: number;
+    word: string;
+    options: { text: string; correct: boolean }[];
+};
+
+async function loadWords(): Promise<QuizRawItem[]> {
+    const topic =
+        typeof route.query.topic === 'string' ? route.query.topic : undefined;
+    try {
+        const { questions } = await $fetch<{ questions: WordQuestion[] }>(
+            '/api/words/quiz',
+            { query: { exam: examStore.exam, topic } },
+        );
+        return questions.map(q => ({
+            task: {
+                id: q.id,
+                task_text: q.word,
+                type: 'word',
+                content: { options: q.options },
+            },
+            material: null,
+        }));
+    } catch (err) {
+        console.error('words quiz load failed:', err);
+        return [];
+    }
+}
+
+// Ответ по слову -> SM-2 хранилище (неправильные слова идут на повторение).
+async function recordWordAnswer(wordId: number, correct: boolean) {
+    try {
+        await $fetch('/api/words/answer', {
+            method: 'POST',
+            body: { word_id: wordId, correct },
+        });
+    } catch (err) {
+        console.error('word answer save failed:', err);
+    }
 }
 
 // --- свободная тренировка ---

@@ -29,6 +29,10 @@ export type QuizRawTask = {
 };
 export type QuizRawItem = { task: QuizRawTask; material: QuizMaterial | null };
 
+// Куда писать результат ответа. По умолчанию — task_attempts; другие
+// режимы (например, слова) передают свой обработчик в start().
+export type QuizRecorder = (id: number, correct: boolean) => void | Promise<void>;
+
 // нормализованный вопрос, с которым работает движок
 export type QuizItem = {
     task: { id: number; task_text: string | null; type: string };
@@ -49,6 +53,7 @@ export const useQuizStore = defineStore('quiz', () => {
     const checked = ref(false);
     const finished = ref(false);
     const correctCount = ref(0);
+    let recorder: QuizRecorder | null = null;
 
     const current = computed<QuizItem | null>(
         () => items.value[index.value] ?? null,
@@ -139,7 +144,8 @@ export const useQuizStore = defineStore('quiz', () => {
     }
 
     // Загрузить новый набор вопросов и сбросить прохождение.
-    function start(raw: QuizRawItem[]) {
+    function start(raw: QuizRawItem[], opts?: { record?: QuizRecorder }) {
+        recorder = opts?.record ?? null;
         items.value = raw.map(normalizeItem);
         index.value = 0;
         checked.value = false;
@@ -174,7 +180,10 @@ export const useQuizStore = defineStore('quiz', () => {
         if (!checked.value) {
             checked.value = true;
             if (isAnswerCorrect.value) correctCount.value++;
-            void recordAttempt(current.value.task.id, isAnswerCorrect.value);
+            void (recorder ?? recordAttempt)(
+                current.value.task.id,
+                isAnswerCorrect.value,
+            );
             return;
         }
         if (isLast.value) {

@@ -1,4 +1,5 @@
-export type Exam = { value: string; label: string };
+// flag — необязательный: переопределяет флаг языка (напр. TOEFL — США)
+export type Exam = { value: string; label: string; flag?: string };
 export type Language = {
     value: string;
     label: string;
@@ -11,7 +12,11 @@ export const LANGUAGES: Language[] = [
         value: 'english',
         label: 'English',
         flag: 'flag:gb-4x3',
-        exams: [{ value: 'ielts', label: 'IELTS' }],
+        // TOEFL первым — он же экзамен по умолчанию
+        exams: [
+            { value: 'toefl', label: 'TOEFL', flag: 'flag:us-4x3' },
+            { value: 'ielts', label: 'IELTS' },
+        ],
     },
     {
         value: 'deutsch',
@@ -25,7 +30,7 @@ export const useExamStore = defineStore('exam', () => {
     const language = useCookie<string>('language', {
         default: () => 'english',
     });
-    const exam = useCookie<string>('exam', { default: () => 'ielts' });
+    const exam = useCookie<string>('exam', { default: () => 'toefl' });
 
     const current = computed(
         () => LANGUAGES.find(l => l.value === language.value) ?? LANGUAGES[0]!,

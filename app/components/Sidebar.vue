@@ -62,12 +62,19 @@ const navItemsUser = [
     { href: '/practice', label: 'Practice', icon: 'tabler:barbell' },
     { href: '/exams', label: 'Exams', icon: 'tabler:book' },
     { href: '/analytics', label: 'Analytics', icon: 'tabler:chart-bar' },
+    { href: '/homework', label: 'Homework', icon: 'tabler:clipboard-check' },
+    { href: '/classes', label: 'Classes', icon: 'tabler:users-group' },
 ];
 
 const navItemsAdmin = [
     ...navItemsUser,
     { href: '/admin/tasks/add', label: 'Add tasks', icon: 'tabler:shield' },
     { href: '/admin/words/add', label: 'Add words', icon: 'tabler:language' },
+    {
+        href: '/admin/tutor-requests',
+        label: 'Tutor requests',
+        icon: 'tabler:user-check',
+    },
 ];
 
 const navItems = computed(() =>

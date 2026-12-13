@@ -85,6 +85,9 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Статус викладача: заявка / доступ к классам -->
+            <TutorStatusCard class="mt-10" />
         </template>
     </div>
 </template>

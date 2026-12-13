@@ -3,9 +3,10 @@
 // Body: { exam, part, correct?, total? }. Возвращает обновлённую сессию.
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import { EXAMS } from '#shared/utils/exams';
 import type { Database, Json } from '../../../app/types/database.types';
 
-const VALID_EXAMS = ['ielts', 'testdaf'];
+const VALID_EXAMS: readonly string[] = EXAMS;
 const VALID_PARTS = ['reading', 'listening', 'writing'];
 
 export default defineEventHandler(async event => {

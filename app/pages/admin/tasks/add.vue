@@ -8,6 +8,7 @@
             <label class="flex items-center gap-2">
                 Exam:
                 <select v-model="selectedExam">
+                    <option value="toefl">TOEFL</option>
                     <option value="ielts">IELTS</option>
                     <option value="testdaf">TestDaF</option>
                 </select>
@@ -216,7 +217,7 @@ function blanksOf(t: TaskForm): number[] {
 }
 
 const materialMode = ref<'none' | 'new' | 'existing'>('none');
-const selectedExam = ref<'ielts' | 'testdaf'>('ielts');
+const selectedExam = ref<'toefl' | 'ielts' | 'testdaf'>('toefl');
 const selectedSkill = ref<'reading' | 'listening' | 'writing' | 'speaking'>(
     'reading',
 );

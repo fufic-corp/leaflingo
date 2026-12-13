@@ -14,6 +14,214 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignment_tasks: {
+        Row: {
+          assignment_id: number
+          position: number
+          task_id: number
+        }
+        Insert: {
+          assignment_id: number
+          position?: number
+          task_id: number
+        }
+        Update: {
+          assignment_id?: number
+          position?: number
+          task_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_tasks_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_tasks_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignments: {
+        Row: {
+          class_id: number
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_at: string | null
+          id: number
+          student_id: string | null
+          title: string
+        }
+        Insert: {
+          class_id: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          id?: never
+          student_id?: string | null
+          title: string
+        }
+        Update: {
+          class_id?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_at?: string | null
+          id?: never
+          student_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_member_fkey"
+            columns: ["class_id", "student_id"]
+            isOneToOne: false
+            referencedRelation: "class_members"
+            referencedColumns: ["class_id", "student_id"]
+          },
+        ]
+      }
+      class_invites: {
+        Row: {
+          class_id: number
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: number
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          class_id: number
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: never
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          class_id?: number
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: never
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_invites_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_invites_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_members: {
+        Row: {
+          class_id: number
+          joined_at: string
+          student_id: string
+        }
+        Insert: {
+          class_id: number
+          joined_at?: string
+          student_id: string
+        }
+        Update: {
+          class_id?: number
+          joined_at?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_members_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_members_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          exam: string
+          id: number
+          name: string
+          tutor_id: string
+        }
+        Insert: {
+          created_at?: string
+          exam: string
+          id?: never
+          name: string
+          tutor_id?: string
+        }
+        Update: {
+          created_at?: string
+          exam?: string
+          id?: never
+          name?: string
+          tutor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_tutor_id_fkey"
+            columns: ["tutor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       answers: {
         Row: {
           answer: string | null
@@ -136,6 +344,7 @@ export type Database = {
       task_attempts: {
         Row: {
           answered_at: string
+          assignment_id: number | null
           correct: boolean
           id: number
           task_id: number
@@ -143,6 +352,7 @@ export type Database = {
         }
         Insert: {
           answered_at?: string
+          assignment_id?: number | null
           correct: boolean
           id?: never
           task_id: number
@@ -150,12 +360,20 @@ export type Database = {
         }
         Update: {
           answered_at?: string
+          assignment_id?: number | null
           correct?: boolean
           id?: never
           task_id?: number
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "task_attempts_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "task_attempts_task_id_fkey"
             columns: ["task_id"]
@@ -216,6 +434,102 @@ export type Database = {
           },
         ]
       }
+      SM_2_words: {
+        Row: {
+          due_at: string | null
+          ease_factor: number | null
+          id: number
+          interval_days: number | null
+          last_reviewed_at: string | null
+          repetitions: number | null
+          user_id: string | null
+          word_id: number | null
+        }
+        Insert: {
+          due_at?: string | null
+          ease_factor?: number | null
+          id?: number
+          interval_days?: number | null
+          last_reviewed_at?: string | null
+          repetitions?: number | null
+          user_id?: string | null
+          word_id?: number | null
+        }
+        Update: {
+          due_at?: string | null
+          ease_factor?: number | null
+          id?: number
+          interval_days?: number | null
+          last_reviewed_at?: string | null
+          repetitions?: number | null
+          user_id?: string | null
+          word_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "SM_2_words_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "SM_2_words_word_id_fkey"
+            columns: ["word_id"]
+            isOneToOne: false
+            referencedRelation: "words"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tutor_requests: {
+        Row: {
+          created_at: string
+          id: number
+          message: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          message?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          message?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tutor_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tutor_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       words: {
         Row: {
           created_at: string
@@ -262,7 +576,61 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_class_invite: {
+        Args: { p_token: string }
+        Returns: number
+      }
+      approve_tutor_request: {
+        Args: { p_request_id: number; p_note?: string | null }
+        Returns: undefined
+      }
+      assignment_progress: {
+        Args: { p_assignment_id: number }
+        Returns: {
+          student_id: string
+          username: string
+          avatar_url: string | null
+          tasks_total: number
+          tasks_done: number
+          tasks_correct: number
+          last_activity: string | null
+        }[]
+      }
+      can_teach: { Args: never; Returns: boolean }
+      create_class_invite: {
+        Args: { p_class_id: number; p_ttl?: string }
+        Returns: string
+      }
+      invite_preview: {
+        Args: { p_token: string }
+        Returns: {
+          class_id: number
+          class_name: string
+          exam: string
+          tutor_username: string
+          tutor_avatar_url: string | null
+          status: string
+        }[]
+      }
+      is_admin: { Args: never; Returns: boolean }
+      is_tutor: { Args: never; Returns: boolean }
+      random_words: {
+        Args: {
+          p_exam: string
+          p_limit: number
+          p_topic?: string | null
+          p_exclude?: number[]
+        }
+        Returns: Database["public"]["Tables"]["words"]["Row"][]
+      }
+      reject_tutor_request: {
+        Args: { p_request_id: number; p_note?: string | null }
+        Returns: undefined
+      }
+      word_topics: {
+        Args: { p_exam: string }
+        Returns: { topic: string; words_count: number }[]
+      }
     }
     Enums: {
       [_ in never]: never

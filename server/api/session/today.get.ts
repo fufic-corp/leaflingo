@@ -4,11 +4,11 @@
 // не пересобирается при обновлении страницы.
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import { EXAMS } from '#shared/utils/exams';
 import { WRITING_TOPICS } from '#shared/utils/topics';
 import type { Database, Json } from '../../../app/types/database.types';
 
-// Держим в синхроне со списком экзаменов в app/stores/exam.ts.
-const VALID_EXAMS = ['ielts', 'testdaf'];
+const VALID_EXAMS: readonly string[] = EXAMS;
 
 // Сессия собирается под бюджет времени, а не под число вопросов.
 // Оценки в секундах: на вопрос по его типу + на знакомство с материалом

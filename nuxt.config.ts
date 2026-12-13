@@ -48,6 +48,9 @@ export default defineNuxtConfig({
             login: '/login',
             callback: '/confirm',
             exclude: ['/register'],
+            // Запомнить, куда шёл неавторизованный пользователь (например,
+            // /join/<token> из приглашения), и вернуть туда после входа.
+            saveRedirectToCookie: true,
         },
     },
 });

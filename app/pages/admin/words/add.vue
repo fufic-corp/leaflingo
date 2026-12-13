@@ -7,6 +7,7 @@
         <label class="flex items-center gap-2">
             Exam:
             <select v-model="selectedExam">
+                <option value="toefl">TOEFL</option>
                 <option value="ielts">IELTS</option>
                 <option value="testdaf">TestDaF</option>
             </select>
@@ -146,7 +147,7 @@ function isLangUsed(w: WordForm, rowIndex: number, lang: Lang): boolean {
     return w.translations.some((t, i) => i !== rowIndex && t.lang === lang);
 }
 
-const selectedExam = ref<'ielts' | 'testdaf'>('ielts');
+const selectedExam = ref<'toefl' | 'ielts' | 'testdaf'>('toefl');
 const words = ref<WordForm[]>([emptyWord()]);
 const saving = ref(false);
 const message = ref('');
