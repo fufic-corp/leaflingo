@@ -18,6 +18,9 @@ export const useProfileStore = defineStore('profile', () => {
     }
 
     const isAdmin = computed(() => profile.value?.role === 'admin');
+    const isTutor = computed(() => profile.value?.role === 'tutor');
+    // Вести классы может викладач, а для тестирования — и админ.
+    const canTeach = computed(() => isAdmin.value || isTutor.value);
 
-    return { profile, pending, fetchProfile, isAdmin };
+    return { profile, pending, fetchProfile, isAdmin, isTutor, canTeach };
 });
