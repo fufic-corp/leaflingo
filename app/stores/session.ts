@@ -4,8 +4,9 @@
 export type SessionPart = {
     key: string;
     task_ids?: number[];
-    // writing: тип текста и задание (shared/utils/writing.ts); topic — текст
-    // задания, у сессий до появления типов есть только он
+    // writing: тип текста и задание (shared/utils/writing.ts или 'task-<id>'
+    // из tasks); topic — текст задания, у сессий до появления
+    // типов есть только он
     task?: string;
     prompt_id?: string;
     topic?: string;

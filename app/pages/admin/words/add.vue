@@ -13,6 +13,23 @@
             </select>
         </label>
 
+        <!-- Импорт из JSON-файла (POST /api/admin/words/import).
+             Слова без exam получают экзамен, выбранный выше. -->
+        <JsonImportBox
+            endpoint="/api/admin/words/import"
+            legend="Import from JSON"
+            item-name="Word"
+            :example="IMPORT_EXAMPLE"
+            :fields="{ exam: selectedExam }"
+            @imported="word_num_display"
+        >
+            A JSON array of words, or an object with "exam", "topic" and
+            "words". Each word needs "word", "description" and "topic" (the
+            topic can be set once for the whole file); words without an exam
+            get the exam selected above. Words already in the dictionary are
+            skipped. Up to 2000 words and 2 MB per file.
+        </JsonImportBox>
+
         <!-- Words -->
         <fieldset
             class="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 p-4"
@@ -55,7 +72,7 @@
                     placeholder="Description / explanation of the word"
                 ></textarea>
 
-                <!-- Таблица переводов: язык + перевод -->
+                <!-- Таблица переводов: язык + перевод (необязательно) -->
                 <div class="flex flex-col gap-2">
                     <div
                         v-for="(t, ti) in w.translations"
@@ -75,7 +92,7 @@
                         <input
                             v-model="t.value"
                             class="input min-w-0 flex-1"
-                            :placeholder="`Translation (${t.lang})`"
+                            :placeholder="`Translation (${t.lang}, optional)`"
                         />
                         <button
                             type="button"
@@ -108,16 +125,13 @@
 </template>
 
 <script setup lang="ts">
+import {
+    WORD_LANGS as LANGS,
+    type WordLang as Lang,
+} from '#shared/utils/word-langs';
 import type { Database } from '~/types/database.types';
 
 const supabase = useSupabaseClient<Database>();
-
-const LANGS = [
-    { value: 'eng', label: 'English (eng)' },
-    { value: 'ger', label: 'German (ger)' },
-    { value: 'rus', label: 'Russian (rus)' },
-] as const;
-type Lang = (typeof LANGS)[number]['value'];
 
 type Translation = { lang: Lang; value: string };
 type WordForm = {
@@ -178,31 +192,59 @@ function removeTranslation(wi: number, ti: number) {
     words.value[wi]!.translations.splice(ti, 1);
 }
 
+// Пример файла для блока импорта (JsonImportBox).
+const IMPORT_EXAMPLE = JSON.stringify(
+    {
+        exam: 'ielts',
+        topic: 'Environment',
+        words: [
+            {
+                word: 'sustainable',
+                description: 'able to continue without harming the environment',
+                translation: { rus: 'устойчивый', ger: 'nachhaltig' },
+            },
+            {
+                word: 'drought',
+                description: 'a long period with little or no rain',
+                topic: 'Climate',
+            },
+        ],
+    },
+    null,
+    2,
+);
+
 async function save() {
     saving.value = true;
     message.value = '';
 
     try {
         const rows = words.value.map((w, i) => {
+            // word, description и topic обязательны: без описания слово не
+            // попадёт в тесты, без темы — в список тем.
             const word = w.word.trim();
             if (!word) throw new Error(`Word ${i + 1}: word is required`);
+            const description = w.description.trim();
+            if (!description)
+                throw new Error(`Word ${i + 1}: description is required`);
+            const topic = w.topic.trim();
+            if (!topic) throw new Error(`Word ${i + 1}: topic is required`);
 
-            // Собираем json перевода: { eng: "...", ger: "...", rus: "..." }
+            // Собираем json перевода: { eng: "...", ger: "...", rus: "..." }.
+            // Перевод необязателен: без него уходит {}. Поле не опускаем —
+            // при пакетной вставке PostgREST заполнил бы его null, а колонка
+            // translation — not null.
             const translation: Record<string, string> = {};
             for (const t of w.translations) {
                 const value = t.value.trim();
                 if (value) translation[t.lang] = value;
             }
-            if (Object.keys(translation).length === 0)
-                throw new Error(
-                    `Word ${i + 1}: add at least one translation`,
-                );
 
             return {
                 word,
                 translation,
-                description: w.description.trim() || null,
-                topic: w.topic.trim() || null,
+                description,
+                topic,
                 exam: selectedExam.value,
             };
         });

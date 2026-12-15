@@ -24,8 +24,16 @@
             </label>
         </div>
 
+        <!-- Writing: не вопросы, а темы для текста (tasks с type = 'writing') -->
+        <AdminWritingPrompts
+            v-if="isWriting"
+            :exam="selectedExam"
+            @saved="task_num_display"
+        />
+
         <!-- Material (по желанию) -->
         <fieldset
+            v-if="!isWriting"
             class="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-4"
         >
             <label class="flex items-center gap-2">
@@ -87,6 +95,7 @@
 
         <!-- Questions -->
         <fieldset
+            v-if="!isWriting"
             class="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 p-4"
         >
             <legend class="px-1 text-sm text-slate-500">Questions</legend>
@@ -176,10 +185,15 @@
             <button type="button" @click="addTask">+ question</button>
         </fieldset>
 
-        <button class="btn w-fit" :disabled="saving" @click="save">
+        <button
+            v-if="!isWriting"
+            class="btn w-fit"
+            :disabled="saving"
+            @click="save"
+        >
             {{ saving ? 'Saving...' : 'Save' }}
         </button>
-        <p v-if="message">{{ message }}</p>
+        <p v-if="!isWriting && message">{{ message }}</p>
     </div>
 </template>
 
@@ -221,6 +235,8 @@ const selectedExam = ref<'toefl' | 'ielts' | 'testdaf'>('toefl');
 const selectedSkill = ref<'reading' | 'listening' | 'writing' | 'speaking'>(
     'reading',
 );
+// Writing — темы для текста (AdminWritingPrompts), а не вопросы с ответами.
+const isWriting = computed(() => selectedSkill.value === 'writing');
 const existingMaterials = ref<{ id: number; title: string; kind: string }[]>(
     [],
 );

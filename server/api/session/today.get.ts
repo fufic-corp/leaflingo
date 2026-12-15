@@ -6,8 +6,13 @@
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { EXAMS } from '#shared/utils/exams';
 import {
-    randomWritingPrompt,
+    builtInWritingPrompt,
+    pickWritingTopic,
+    WRITING_TASK_TYPE,
+    writingPromptFromTask,
     writingPromptText,
+    writingTaskId,
+    writingTopicIndex,
     writingTypes,
 } from '#shared/utils/writing';
 import type { Database, Json } from '../../../app/types/database.types';
@@ -54,7 +59,8 @@ export type SessionPart =
     | { key: QuizSkill; task_ids: number[]; minutes: number }
     | {
           key: 'writing';
-          // тип текста и задание из shared/utils/writing.ts
+          // тип текста и задание: встроенное из shared/utils/writing.ts
+          // или 'task-<id>' — тема из tasks (type = 'writing')
           task: string;
           prompt_id: string;
           // текст задания — для старых клиентов и как запасной вариант
@@ -183,17 +189,8 @@ export default defineEventHandler(async event => {
                 minutes: Math.max(1, Math.round(sec / 60)),
             });
     }
-    // Writing: случайный тип текста экзамена (у TOEFL — письмо или дискуссия).
-    const types = writingTypes(exam);
-    const type = types[Math.floor(Math.random() * types.length)]!;
-    const prompt = randomWritingPrompt(type);
-    parts.push({
-        key: 'writing',
-        task: type.key,
-        prompt_id: prompt.id,
-        topic: writingPromptText(prompt),
-        minutes: type.minutes,
-    });
+    const writing = await pickWriting(client, exam);
+    if (writing) parts.push(writing);
 
     const { data: created, error } = await client
         .from('daily_sessions')
@@ -220,3 +217,58 @@ export default defineEventHandler(async event => {
     }
     return created;
 });
+
+// Writing дня: случайный тип текста экзамена, у которого есть темы (у TOEFL —
+// письмо или дискуссия), и случайная тема этого типа. Темы IELTS и TOEFL —
+// только из tasks (type = 'writing', id 'task-<id>'), у TestDaF — ещё
+// встроенные. Сначала лёгкий индекс (id и тип), потом одна выбранная тема.
+// Тем нет или не загрузились — день без writing.
+async function pickWriting(
+    client: UserClient,
+    exam: string,
+): Promise<SessionPart | null> {
+    const PAGE = 1000; // max_rows PostgREST по умолчанию
+    const rows: { id: number; task: string | null }[] = [];
+    for (let from = 0; ; from += PAGE) {
+        const { data, error } = await client
+            .from('tasks')
+            .select('id, task:content->>task')
+            .eq('exam', exam)
+            .eq('type', WRITING_TASK_TYPE)
+            .order('id')
+            .range(from, from + PAGE - 1);
+        if (error) {
+            console.error('writing topics load failed:', error.message);
+            break;
+        }
+        rows.push(...data);
+        if (data.length < PAGE) break;
+    }
+
+    const index = writingTopicIndex(exam, rows);
+    const types = writingTypes(exam).filter(t => index[t.key]?.length);
+    if (!types.length) return null;
+    const type = types[Math.floor(Math.random() * types.length)]!;
+    const promptId = pickWritingTopic(index, type.key)!;
+
+    let prompt = builtInWritingPrompt(exam, promptId) ?? null;
+    const taskId = writingTaskId(promptId);
+    if (!prompt && taskId) {
+        const { data, error } = await client
+            .from('tasks')
+            .select('id, task_text, content')
+            .eq('id', taskId)
+            .maybeSingle();
+        if (error) console.error('writing topic load failed:', error.message);
+        prompt = data ? writingPromptFromTask(data) : null;
+    }
+    if (!prompt) return null;
+
+    return {
+        key: 'writing',
+        task: type.key,
+        prompt_id: prompt.id,
+        topic: writingPromptText(prompt),
+        minutes: type.minutes,
+    };
+}

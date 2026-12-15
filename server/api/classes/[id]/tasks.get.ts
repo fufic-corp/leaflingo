@@ -1,6 +1,10 @@
 // GET /api/classes/:id/tasks?skill=reading
 // Банк заданий для конструктора домашки: только задания экзамена класса.
 // Материал отдаётся кратко (название и тип) — для группировки в списке.
+// Темы writing (type = 'writing') не отдаём: домашка решается квиз-плеером,
+// а он умеет только вопросы с вариантами и пропусками.
+
+import { WRITING_TASK_TYPE } from '#shared/utils/writing';
 
 const SKILLS = ['reading', 'listening', 'writing', 'speaking'];
 
@@ -21,6 +25,7 @@ export default defineEventHandler(async event => {
         .from('tasks')
         .select('id, task_text, type, skill, material_id, materials(id, title, kind)')
         .eq('exam', cls.exam)
+        .neq('type', WRITING_TASK_TYPE)
         .order('material_id', { ascending: true, nullsFirst: false })
         .order('id')
         .limit(1000);

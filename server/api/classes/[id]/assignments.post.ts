@@ -1,7 +1,10 @@
 // POST /api/classes/:id/assignments
 // { title, description?, due_at?, student_id?, task_ids: number[] }
 // Создать домашку всему классу (student_id не задан) или одному ученику.
-// Задания должны быть из банка экзамена класса.
+// Задания должны быть из банка экзамена класса; темы writing
+// (type = 'writing') в банк не входят — квиз-плеер домашки их не умеет.
+
+import { WRITING_TASK_TYPE } from '#shared/utils/writing';
 
 const MAX_TASKS = 100;
 
@@ -59,6 +62,7 @@ export default defineEventHandler(async event => {
         .from('tasks')
         .select('id')
         .eq('exam', cls.exam)
+        .neq('type', WRITING_TASK_TYPE)
         .in('id', taskIds);
     if (tasksError) dbFail(tasksError);
     if ((tasks ?? []).length !== taskIds.length)

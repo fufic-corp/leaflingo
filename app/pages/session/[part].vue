@@ -202,6 +202,7 @@ const route = useRoute();
 const supabase = useSupabaseClient<Database>();
 const examStore = useExamStore();
 const sessionStore = useSessionStore();
+const writingTopics = useWritingTopics();
 
 const part = computed(() => route.params.part as PartKey);
 const isDaily = computed(() => part.value === 'daily');
@@ -316,7 +317,12 @@ watch(finished, val => {
 
 async function load() {
     timedStarted.value = false;
-    if (part.value === 'writing') return;
+    // Индекс тем writing — заранее, пока виден экран старта: WritingTask
+    // дождётся этого же запроса.
+    if (part.value === 'writing') {
+        void writingTopics.index(examStore.exam);
+        return;
+    }
     if (isDaily.value) return initDaily();
 
     loading.value = true;
@@ -337,6 +343,10 @@ async function initDaily() {
     writingDone.value = false;
 
     await sessionStore.fetchToday(examStore.exam);
+
+    // Тему writing дня — заранее, пока идут другие куски и экран старта.
+    const promptId = dailyWriting.value?.prompt_id;
+    if (promptId) void writingTopics.topic(examStore.exam, promptId);
 
     // ?part=reading — пройти только этот кусок; иначе все непройденные.
     const requested =
