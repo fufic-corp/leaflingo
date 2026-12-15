@@ -1,10 +1,14 @@
-// POST /api/gpt/rec  { exam, task?, topic?, text, level? }
+// POST /api/gpt/rec  { exam, task?, topic?, text, level?, recheck? }
 // Sends the student's text to the GPT API and returns the correction object
 // (mistakes + approximate level of the text on the exam's scale)
 // consumed by app/components/WritingTask.vue. task — тип текста из
 // shared/utils/writing.ts (эссе, письмо, пост в дискуссии).
+// Результат идёт в user_stats (уровень writing и число текстов). recheck —
+// повторная проверка того же задания: исправления и эталон уже показаны,
+// поэтому в статистику она не попадает.
 
 import { EXAM_LABELS, isExam, type ExamValue } from '#shared/utils/exams';
+import { CEFR_LEVELS, type CefrLevel } from '#shared/utils/stats';
 import { writingTypes } from '#shared/utils/writing';
 
 type Mistake = {
@@ -24,8 +28,6 @@ type Review = {
     mistakes: Mistake[];
     assessment: Assessment | null;
 };
-
-const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 
 // Шкалы оценки по экзаменам: подпись для клиента и правило для модели.
 //  - IELTS Writing: band 0–9 с шагом 0.5.
@@ -121,10 +123,7 @@ Rules:
 - Do not add any commentary outside the JSON.`;
 }
 
-// Уровень по CEFR: в оценке текста и (заготовка) уровень самого студента —
-// он в промпт пока не попадает.
-type CefrLevel = (typeof CEFR_LEVELS)[number];
-
+// Уровень самого студента — заготовка: в промпт он пока не попадает.
 // TODO: включить вместе с установкой уровня в обработчике.
 // const LEVEL_PROMPTS: Record<CefrLevel, string> = {
 //     A1: 'Beginner. Explain each mistake in very simple words; mark only basic grammar and spelling.',
@@ -151,6 +150,8 @@ type ChatCompletion = {
 };
 
 export default defineEventHandler(async (event): Promise<Review> => {
+    const { userId } = await userClient(event);
+
     const apiKey = process.env.GPT_API_SECRETE_KEY;
     if (!apiKey) {
         throw createError({
@@ -165,6 +166,7 @@ export default defineEventHandler(async (event): Promise<Review> => {
         exam?: string;
         task?: string;
         level?: string; // A1–C2, пока не используется
+        recheck?: boolean;
     }>(event);
     const text = body?.text?.trim();
     if (!text) {
@@ -254,6 +256,12 @@ export default defineEventHandler(async (event): Promise<Review> => {
         });
     }
 
+    const assessment = normalizeAssessment(exam, parsed.assessment);
+    if (isExam(body.exam) && !body.recheck)
+        await quietly(
+            addWritingResult(event, userId, exam, assessment?.cefr ?? null),
+        );
+
     // Normalize to the contract shape so the client always gets valid data.
     return {
         text_with_ankors: String(parsed.text_with_ankors ?? ''),
@@ -264,7 +272,7 @@ export default defineEventHandler(async (event): Promise<Review> => {
                   proposition: String(m.proposition ?? ''),
               }))
             : [],
-        assessment: normalizeAssessment(exam, parsed.assessment),
+        assessment,
     };
 });
 

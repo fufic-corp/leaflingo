@@ -530,6 +530,56 @@ export type Database = {
           },
         ]
       }
+      user_stats: {
+        Row: {
+          exam: string
+          listening_completed: number
+          listening_level: string | null
+          reading_completed: number
+          reading_level: string | null
+          speaking_completed: number
+          speaking_level: string | null
+          updated_at: string
+          user_id: string
+          writing_completed: number
+          writing_level: string | null
+        }
+        Insert: {
+          exam: string
+          listening_completed?: number
+          listening_level?: string | null
+          reading_completed?: number
+          reading_level?: string | null
+          speaking_completed?: number
+          speaking_level?: string | null
+          updated_at?: string
+          user_id: string
+          writing_completed?: number
+          writing_level?: string | null
+        }
+        Update: {
+          exam?: string
+          listening_completed?: number
+          listening_level?: string | null
+          reading_completed?: number
+          reading_level?: string | null
+          speaking_completed?: number
+          speaking_level?: string | null
+          updated_at?: string
+          user_id?: string
+          writing_completed?: number
+          writing_level?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_stats_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       words: {
         Row: {
           created_at: string

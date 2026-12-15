@@ -1,7 +1,9 @@
 // POST /api/assignments/:id/attempts  { task_id, correct }
 // Ответ ученика в рамках домашки. RLS (task_attempts_insert_own +
 // can_do_assignment_task) пропускает, только если задание входит в эту
-// домашку и она адресована этому ученику.
+// домашку и она адресована этому ученику. После записи — пересчёт user_stats.
+
+import { isExam } from '#shared/utils/exams';
 
 export default defineEventHandler(async event => {
     const { client, userId } = await userClient(event);
@@ -11,12 +13,16 @@ export default defineEventHandler(async event => {
     if (typeof body?.correct !== 'boolean')
         throw createError({ statusCode: 400, statusMessage: 'invalid correct' });
 
-    const { error } = await client.from('task_attempts').insert({
-        user_id: userId,
-        task_id: taskId,
-        correct: body.correct,
-        assignment_id: assignmentId,
-    });
+    const { data, error } = await client
+        .from('task_attempts')
+        .insert({
+            user_id: userId,
+            task_id: taskId,
+            correct: body.correct,
+            assignment_id: assignmentId,
+        })
+        .select('tasks(exam)')
+        .single();
     if (error) {
         if (error.code === '42501')
             throw createError({
@@ -25,5 +31,9 @@ export default defineEventHandler(async event => {
             });
         dbFail(error);
     }
+
+    const exam = data.tasks?.exam;
+    if (isExam(exam))
+        await quietly(refreshQuizStats(event, client, userId, exam));
     return { ok: true };
 });

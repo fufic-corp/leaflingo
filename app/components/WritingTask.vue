@@ -475,6 +475,8 @@ const text = ref('');
 const loading = ref(false);
 const error = ref('');
 const review = ref<Review | null>(null);
+// Текст по этой теме уже проверяли: повторная проверка не идёт в статистику.
+const checkedOnce = ref(false);
 
 // --- таймер ---
 const countdown = useCountdown();
@@ -537,6 +539,7 @@ const locked = computed(() => !!text.value.trim() && !review.value);
 function reset() {
     text.value = '';
     review.value = null;
+    checkedOnce.value = false;
     error.value = '';
     overtime.value = false;
     usedSec.value = null;
@@ -616,8 +619,10 @@ async function submit() {
                 task: type.value.key,
                 topic: writingPromptText(prompt.value),
                 text: text.value.trim(),
+                recheck: checkedOnce.value,
             },
         });
+        checkedOnce.value = true;
         countdown.stop();
         usedSec.value = used;
         emit('done');
