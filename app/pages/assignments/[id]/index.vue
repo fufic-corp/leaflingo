@@ -50,7 +50,7 @@
                     <div v-for="s in data.students" :key="s.student_id">
                         <button
                             type="button"
-                            class="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left hover:bg-neutral-50"
+                            class="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-neutral-50 sm:gap-4 sm:px-5"
                             @click="toggleStudent(s.student_id)"
                         >
                             <UserAvatar :src="s.avatar_url" :name="s.username" size="sm" />
@@ -60,24 +60,24 @@
                                     {{ s.last_activity ? `last active ${formatDateTime(s.last_activity)}` : 'not started' }}
                                 </span>
                             </span>
-                            <span class="w-24 text-right text-sm font-semibold text-neutral-700">
+                            <span class="shrink-0 text-right text-sm font-semibold text-neutral-700 sm:w-24">
                                 {{ s.tasks_done }}/{{ s.tasks_total }}
                             </span>
-                            <span class="w-20 text-right text-sm font-semibold" :class="scoreClass(s)">
-                                {{ s.tasks_done ? `${percent(s.tasks_correct, s.tasks_done)}%` : '—' }}
+                            <span class="shrink-0 text-right text-sm font-semibold sm:w-20" :class="scoreClass(s)">
+                                {{ s.tasks_graded ? `${percent(s.tasks_correct, s.tasks_graded)}%` : '—' }}
                             </span>
                             <Icon
                                 name="tabler:chevron-down"
                                 :size="16"
-                                class="text-neutral-400 transition-transform"
+                                class="shrink-0 text-neutral-400 transition-transform"
                                 :class="openStudent === s.student_id ? 'rotate-180' : ''"
                             />
                         </button>
 
                         <!-- Разбор по заданиям -->
-                        <div v-if="openStudent === s.student_id" class="bg-neutral-50/70 px-5 py-3">
+                        <div v-if="openStudent === s.student_id" class="bg-neutral-50/70 px-2 py-3 sm:px-5">
                             <div v-if="detailLoading" class="h-10 animate-pulse rounded-xl bg-neutral-100" />
-                            <TaskResultList v-else :tasks="detail" />
+                            <TaskResultList v-else :tasks="detail" text-title="Student's text" />
                         </div>
                     </div>
                 </div>
@@ -91,8 +91,8 @@
                         <p class="mt-1 text-3xl font-bold tracking-tight text-neutral-900">
                             {{ myDone }}<span class="text-neutral-300">/{{ data.tasks.length }}</span>
                         </p>
-                        <p v-if="myDone" class="text-sm font-semibold text-emerald-600">
-                            {{ percent(myCorrect, myDone) }}% correct
+                        <p v-if="myGraded" class="text-sm font-semibold text-emerald-600">
+                            {{ percent(myCorrect, myGraded) }}% correct
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -121,12 +121,15 @@
 </template>
 
 <script setup lang="ts">
+import type { TaskResult } from '#shared/utils/homework';
+
 type StudentRow = {
     student_id: string;
     username: string;
     avatar_url: string | null;
     tasks_total: number;
     tasks_done: number;
+    tasks_graded: number; // сделанные с ответом верно/неверно (не writing)
     tasks_correct: number;
     last_activity: string | null;
 };
@@ -143,14 +146,14 @@ type AssignmentData = {
     role: 'tutor' | 'student';
     tasks: { id: number; task_text: string | null; type: string; skill: string }[];
     students: StudentRow[];
-    results: Record<number, { correct: boolean; answered_at: string }>;
+    results: Record<number, TaskResult>;
 };
-type TaskResult = {
+type TaskRow = {
     id: number;
     task_text: string | null;
     type: string;
     skill: string;
-    result: { attempts?: number; last_correct: boolean; last_at: string } | null;
+    result: TaskResult | null;
 };
 
 const route = useRoute();
@@ -164,19 +167,19 @@ const error = ref('');
 const isTutor = computed(() => data.value?.role === 'tutor');
 
 // --- ученик ---
-const myTasks = computed<TaskResult[]>(() =>
-    (data.value?.tasks ?? []).map(t => {
-        const r = data.value?.results[t.id];
-        return { ...t, result: r ? { last_correct: r.correct, last_at: r.answered_at } : null };
-    }),
+const myTasks = computed<TaskRow[]>(() =>
+    (data.value?.tasks ?? []).map(t => ({ ...t, result: data.value?.results[t.id] ?? null })),
 );
 const myDone = computed(() => myTasks.value.filter(t => t.result).length);
+const myGraded = computed(
+    () => myTasks.value.filter(t => t.result && t.result.last_correct !== null).length,
+);
 const myCorrect = computed(() => myTasks.value.filter(t => t.result?.last_correct).length);
 const myFinished = computed(() => !!data.value?.tasks.length && myDone.value >= data.value.tasks.length);
 
 // --- викладач: разбор по ученику ---
 const openStudent = ref<string | null>(null);
-const detail = ref<TaskResult[]>([]);
+const detail = ref<TaskRow[]>([]);
 const detailLoading = ref(false);
 
 async function toggleStudent(studentId: string) {
@@ -187,7 +190,7 @@ async function toggleStudent(studentId: string) {
     openStudent.value = studentId;
     detailLoading.value = true;
     try {
-        detail.value = await $fetch<TaskResult[]>(`/api/assignments/${id.value}/students/${studentId}`);
+        detail.value = await $fetch<TaskRow[]>(`/api/assignments/${id.value}/students/${studentId}`);
     } catch (e) {
         error.value = apiError(e);
         detail.value = [];
@@ -196,8 +199,8 @@ async function toggleStudent(studentId: string) {
 }
 
 function scoreClass(s: StudentRow) {
-    if (!s.tasks_done) return 'text-neutral-300';
-    const p = percent(s.tasks_correct, s.tasks_done);
+    if (!s.tasks_graded) return 'text-neutral-300';
+    const p = percent(s.tasks_correct, s.tasks_graded);
     return p >= 80 ? 'text-emerald-600' : p >= 50 ? 'text-amber-600' : 'text-red-500';
 }
 

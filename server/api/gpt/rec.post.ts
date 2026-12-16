@@ -6,28 +6,16 @@
 // Результат идёт в user_stats (уровень writing и число текстов). recheck —
 // повторная проверка того же задания: исправления и эталон уже показаны,
 // поэтому в статистику она не попадает.
+// Домашка: { text, assignment_id, task_id } — экзамен и тема берутся из БД, а
+// текст с разбором сохраняется в task_attempts, где их видит викладач.
 
 import { EXAM_LABELS, isExam, type ExamValue } from '#shared/utils/exams';
 import { CEFR_LEVELS, type CefrLevel } from '#shared/utils/stats';
-import { writingTypes } from '#shared/utils/writing';
-
-type Mistake = {
-    mistake: string; // the erroneous fragment
-    explanation: string; // why it is wrong
-    proposition: string; // how it should be corrected
-};
-// Примерная оценка уровня всего текста: CEFR + балл по шкале экзамена.
-type Assessment = {
-    cefr: CefrLevel | null;
-    score: string | null; // "6.5", "4.5", "TDN 4"
-    scale: string; // подпись шкалы: «IELTS band», «TOEFL band», «TestDaF»
-    comment: string; // что держит текст на этом уровне и что улучшить
-};
-type Review = {
-    text_with_ankors: string; // the text with {n} anchors at each mistake
-    mistakes: Mistake[];
-    assessment: Assessment | null;
-};
+import {
+    writingTypes,
+    type WritingAssessment,
+    type WritingReview,
+} from '#shared/utils/writing';
 
 // Шкалы оценки по экзаменам: подпись для клиента и правило для модели.
 //  - IELTS Writing: band 0–9 с шагом 0.5.
@@ -149,8 +137,8 @@ type ChatCompletion = {
     choices: { message: { content: string } }[];
 };
 
-export default defineEventHandler(async (event): Promise<Review> => {
-    const { userId } = await userClient(event);
+export default defineEventHandler(async (event): Promise<WritingReview> => {
+    const { client, userId } = await userClient(event);
 
     const apiKey = process.env.GPT_API_SECRETE_KEY;
     if (!apiKey) {
@@ -167,14 +155,29 @@ export default defineEventHandler(async (event): Promise<Review> => {
         task?: string;
         level?: string; // A1–C2, пока не используется
         recheck?: boolean;
+        assignment_id?: unknown;
+        task_id?: unknown;
     }>(event);
     const text = body?.text?.trim();
     if (!text) {
         throw createError({ statusCode: 400, statusMessage: 'text is required' });
     }
 
-    const exam: ExamValue = isExam(body.exam) ? body.exam : 'ielts';
-    const taskType = writingTypes(exam).find(t => t.key === body.task);
+    const homework =
+        body.assignment_id == null
+            ? null
+            : await loadHomeworkWriting(
+                  client,
+                  userId,
+                  parseId(body.assignment_id, 'assignment_id'),
+                  parseId(body.task_id, 'task_id'),
+              );
+
+    const exam: ExamValue =
+        homework?.exam ?? (isExam(body.exam) ? body.exam : 'ielts');
+    const taskKey = homework ? homework.task : body.task;
+    const topic = homework ? homework.topic : body.topic;
+    const taskType = writingTypes(exam).find(t => t.key === taskKey);
 
     // Уровень студента (A1–C2). Пока всегда null — блок ниже выключен.
     let level: CefrLevel | null = null;
@@ -198,7 +201,7 @@ export default defineEventHandler(async (event): Promise<Review> => {
         taskType
             ? `Time limit: ${taskType.minutes} min; length: ${wordRule}`
             : null,
-        body.topic ? `Task: ${body.topic}` : null,
+        topic ? `Task: ${topic}` : null,
         `Word count of the student text: ${wordCount}`,
         '',
         'Student text:',
@@ -244,7 +247,7 @@ export default defineEventHandler(async (event): Promise<Review> => {
         });
     }
 
-    let parsed: Partial<Omit<Review, 'assessment'>> & {
+    let parsed: Partial<Omit<WritingReview, 'assessment'>> & {
         assessment?: { cefr?: unknown; score?: unknown; comment?: unknown };
     };
     try {
@@ -256,14 +259,8 @@ export default defineEventHandler(async (event): Promise<Review> => {
         });
     }
 
-    const assessment = normalizeAssessment(exam, parsed.assessment);
-    if (isExam(body.exam) && !body.recheck)
-        await quietly(
-            addWritingResult(event, userId, exam, assessment?.cefr ?? null),
-        );
-
     // Normalize to the contract shape so the client always gets valid data.
-    return {
+    const review: WritingReview = {
         text_with_ankors: String(parsed.text_with_ankors ?? ''),
         mistakes: Array.isArray(parsed.mistakes)
             ? parsed.mistakes.map(m => ({
@@ -272,8 +269,20 @@ export default defineEventHandler(async (event): Promise<Review> => {
                   proposition: String(m.proposition ?? ''),
               }))
             : [],
-        assessment,
+        assessment: normalizeAssessment(exam, parsed.assessment),
     };
+
+    // Не сохранилось — это ошибка: ученик должен знать, что текст не сдан.
+    if (homework) await saveHomeworkWriting(event, userId, homework, text, review);
+
+    const counts = homework
+        ? homework.firstTry
+        : isExam(body.exam) && !body.recheck;
+    if (counts)
+        await quietly(
+            addWritingResult(event, userId, exam, review.assessment?.cefr ?? null),
+        );
+    return review;
 });
 
 // Оценка от модели -> строгий формат. Что не похоже на шкалу — null;
@@ -281,7 +290,7 @@ export default defineEventHandler(async (event): Promise<Review> => {
 function normalizeAssessment(
     exam: ExamValue,
     raw: { cefr?: unknown; score?: unknown; comment?: unknown } | undefined,
-): Assessment | null {
+): WritingAssessment | null {
     if (!raw || typeof raw !== 'object') return null;
 
     const cefrRaw = String(raw.cefr ?? '').trim().toUpperCase();

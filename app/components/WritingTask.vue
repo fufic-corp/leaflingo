@@ -22,7 +22,7 @@
                     :title="locked ? 'Check or clear your text to switch' : undefined"
                     @click="selectType(t.key)"
                 >
-                    {{ t.label }} · {{ t.minutes }} min
+                    {{ untimed ? t.label : `${t.label} · ${t.minutes} min` }}
                 </button>
             </div>
             <button
@@ -66,11 +66,12 @@
                     <p class="truncate text-sm font-semibold text-neutral-900">
                         {{ type.label }}
                     </p>
-                    <p class="text-xs text-neutral-500">
-                        {{ type.minutes }} min · {{ wordsRule }}
+                    <p class="text-xs text-neutral-500 first-letter:uppercase">
+                        {{ untimed ? wordsRule : `${type.minutes} min · ${wordsRule}` }}
                     </p>
                 </div>
                 <div
+                    v-if="!untimed"
                     class="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-base font-bold tabular-nums transition-colors"
                     :class="timerClass"
                     role="timer"
@@ -185,12 +186,25 @@
             </div>
 
             <button
+                v-if="!submitted"
                 class="btn w-full py-3.5 text-base"
                 :disabled="!text.trim() || loading"
                 @click="submit"
             >
-                {{ loading ? 'Checking…' : 'Check my text' }}
+                {{
+                    loading
+                        ? 'Checking…'
+                        : assignmentId === undefined
+                          ? 'Check my text'
+                          : 'Submit my text'
+                }}
             </button>
+            <p
+                v-if="assignmentId !== undefined && !submitted"
+                class="-mt-3 text-center text-xs text-neutral-500"
+            >
+                Your tutor will see this text and its review.
+            </p>
 
             <p v-if="error" class="text-sm font-semibold text-red-500">
                 {{ error }}
@@ -211,90 +225,7 @@
             </p>
             <!-- Review -->
             <template v-if="review">
-                <!-- Примерный уровень текста -->
-                <div
-                    v-if="review.assessment"
-                    class="flex items-start gap-4 rounded-2xl bg-emerald-50 p-4 sm:p-5"
-                >
-                    <span
-                        v-if="review.assessment.cefr"
-                        class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-bold text-emerald-700 shadow-sm"
-                    >
-                        {{ review.assessment.cefr }}
-                    </span>
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold text-emerald-700/70">
-                            Approximate level
-                        </p>
-                        <p class="mt-0.5 text-base font-semibold text-emerald-900">
-                            {{ assessmentLabel }}
-                        </p>
-                        <p
-                            v-if="review.assessment.comment"
-                            class="mt-1 text-sm leading-6 text-emerald-900/80"
-                        >
-                            {{ review.assessment.comment }}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Text with highlighted mistakes -->
-                <div class="border-t border-neutral-200 pt-6">
-                    <p class="mb-3 text-base font-semibold text-neutral-900">
-                        Your text
-                    </p>
-                    <p
-                        class="whitespace-pre-wrap leading-7 text-neutral-700"
-                    >
-                        <template v-for="(part, i) in parts" :key="i">
-                            <span v-if="part.type === 'text'">{{
-                                part.value
-                            }}</span>
-                            <span
-                                v-else
-                                class="rounded bg-red-100 px-0.5 font-semibold text-red-600 underline decoration-wavy decoration-red-400"
-                            >
-                                {{ part.value }}<sup class="text-[10px]">{{
-                                    part.n
-                                }}</sup>
-                            </span>
-                        </template>
-                    </p>
-                </div>
-
-                <!-- Corrections -->
-                <div v-if="review.mistakes.length" class="flex flex-col gap-3">
-                    <div
-                        v-for="(m, i) in review.mistakes"
-                        :key="i"
-                        class="rounded-xl bg-neutral-50 p-4"
-                    >
-                        <p class="flex items-center gap-2.5">
-                            <span
-                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-600"
-                            >
-                                {{ i + 1 }}
-                            </span>
-                            <span class="font-semibold text-red-500 line-through">
-                                {{ m.mistake }}
-                            </span>
-                        </p>
-                        <p class="mt-2 text-sm leading-6 text-neutral-600">
-                            {{ m.explanation }}
-                        </p>
-                        <p class="mt-1.5 text-sm font-semibold text-emerald-600">
-                            {{ m.proposition }}
-                        </p>
-                    </div>
-                </div>
-
-                <p
-                    v-else
-                    class="flex items-center gap-2 text-sm font-semibold text-emerald-600"
-                >
-                    <Icon name="tabler:circle-check-filled" :size="18" />
-                    No mistakes found, great job!
-                </p>
+                <WritingFeedback :review="review" :answer="text" />
 
                 <!-- Эталон на эту тему — после всех исправлений -->
                 <div v-if="prompt.sample" class="border-t border-neutral-200 pt-6">
@@ -333,45 +264,32 @@ import {
     findWritingType,
     pickWritingTopic,
     writingPromptText,
+    writingTaskId,
     writingTypes,
     type WritingPrompt,
+    type WritingReview,
     type WritingTopicIndex,
 } from '#shared/utils/writing';
 
 // Дневная сессия передаёт тип и задание (task, promptId); у сессий,
-// созданных до появления типов, есть только topic. Без пропсов —
-// свободная тренировка: тип и случайная тема выбираются здесь.
+// созданных до появления типов, есть только topic. Домашка — ещё exam и
+// assignmentId. Без пропсов — свободная тренировка: тип и случайная тема
+// выбираются здесь.
 const props = defineProps<{
     task?: string;
     promptId?: string;
     topic?: string;
+    /** Без таймера: время не ограничено и не показывается */
+    untimed?: boolean;
+    /** Экзамен задания, если он не совпадает с выбранным в меню */
+    exam?: string;
+    /** Домашка: проверенный текст сохраняется и виден викладачу */
+    assignmentId?: number;
 }>();
 const emit = defineEmits<{ done: [] }>();
 
 const examStore = useExamStore();
-
-// Shape returned by POST /api/gpt/rec
-type Mistake = {
-    mistake: string; // the erroneous fragment
-    explanation: string; // why it is wrong
-    proposition: string; // how it should be corrected
-};
-// Примерный уровень всего текста: CEFR + балл по шкале экзамена.
-type Assessment = {
-    cefr: string | null; // A1–C2
-    score: string | null; // "6.5", "4.5", "TDN 4"
-    scale: string; // "IELTS band", "TOEFL band", "TestDaF"
-    comment: string;
-};
-type Review = {
-    text_with_ankors: string; // original text with {n} anchors at each mistake
-    mistakes: Mistake[];
-    assessment: Assessment | null;
-};
-
-type Part =
-    | { type: 'text'; value: string }
-    | { type: 'mistake'; value: string; n: number };
+const exam = computed(() => props.exam ?? examStore.exam);
 
 const selectable = computed(() => !props.task && !props.promptId && !props.topic);
 
@@ -387,7 +305,7 @@ const topicIndex = ref<WritingTopicIndex | null>(null);
 const prompt = ref<WritingPrompt | null>(null);
 const loadingTopic = ref(true);
 
-const types = computed(() => writingTypes(examStore.exam));
+const types = computed(() => writingTypes(exam.value));
 // Свободная тренировка: только типы, у которых есть темы.
 const freeTypes = computed(() => {
     const index = topicIndex.value;
@@ -395,7 +313,7 @@ const freeTypes = computed(() => {
 });
 const type = computed(() =>
     findWritingType(
-        examStore.exam,
+        exam.value,
         selectable.value ? freeType.value : props.task,
     ),
 );
@@ -404,7 +322,7 @@ const emptyMessage = computed(() => {
     if (!selectable.value)
         return "Couldn't load this task. Please try again later.";
     if (!freeTypes.value.length)
-        return `No writing topics for ${EXAM_LABELS[examStore.exam as ExamValue] ?? examStore.exam} yet.`;
+        return `No writing topics for ${EXAM_LABELS[exam.value as ExamValue] ?? exam.value} yet.`;
     return "Couldn't load the topic. Try another one.";
 });
 
@@ -415,7 +333,7 @@ let loadSeq = 0;
 // Индекс тем (свободная тренировка) или тема сессии -> тема -> таймер.
 async function prepare() {
     const seq = ++loadSeq;
-    const exam = examStore.exam;
+    const currentExam = exam.value;
     loadingTopic.value = true;
     countdown.stop();
 
@@ -423,14 +341,14 @@ async function prepare() {
     // сохранённый текст задания.
     if (!selectable.value) {
         const found = props.promptId
-            ? await topics.topic(exam, props.promptId)
+            ? await topics.topic(currentExam, props.promptId)
             : null;
         if (seq !== loadSeq) return;
         showTopic(found ?? (props.topic ? { id: 'legacy', text: props.topic } : null));
         return;
     }
 
-    const index = await topics.index(exam);
+    const index = await topics.index(currentExam);
     if (seq !== loadSeq) return;
     topicIndex.value = index;
     // Сохранённые тип и тема — если они ещё есть, иначе первый тип с темами
@@ -443,7 +361,7 @@ async function prepare() {
             ? freePrompt.value
             : null;
     const id = kept ?? (key ? pickWritingTopic(index, key) : null);
-    const found = id ? await topics.topic(exam, id) : null;
+    const found = id ? await topics.topic(currentExam, id) : null;
     if (seq !== loadSeq) return;
     showTopic(found);
 }
@@ -453,17 +371,17 @@ async function openTopic(key: string, exceptId?: string | null) {
     const index = topicIndex.value;
     if (!index) return;
     const seq = ++loadSeq;
-    const exam = examStore.exam;
+    const currentExam = exam.value;
     freeType.value = key;
     loadingTopic.value = true;
     countdown.stop();
     const id = pickWritingTopic(index, key, exceptId);
-    const found = id ? await topics.topic(exam, id) : null;
+    const found = id ? await topics.topic(currentExam, id) : null;
     if (seq !== loadSeq) return;
     showTopic(found);
 }
 
-// Новая тема — заново и с полным временем.
+// Новая тема — заново и с полным временем (если таймер включён).
 function showTopic(found: WritingPrompt | null) {
     prompt.value = found;
     if (selectable.value) freePrompt.value = found?.id ?? null;
@@ -474,7 +392,7 @@ function showTopic(found: WritingPrompt | null) {
 const text = ref('');
 const loading = ref(false);
 const error = ref('');
-const review = ref<Review | null>(null);
+const review = ref<WritingReview | null>(null);
 // Текст по этой теме уже проверяли: повторная проверка не идёт в статистику.
 const checkedOnce = ref(false);
 
@@ -494,7 +412,11 @@ const remaining = computed(() =>
 );
 const timeUp = computed(() => countdown.expired.value);
 // Текст закрыт, пока студент не выбрал «Keep writing».
-const frozen = computed(() => timeUp.value && !overtime.value && !review.value);
+// Домашку после проверки не правят: этот текст уже у викладача.
+const submitted = computed(() => props.assignmentId !== undefined && !!review.value);
+const frozen = computed(
+    () => submitted.value || (timeUp.value && !overtime.value && !review.value),
+);
 
 const timerLabel = computed(() => {
     if (remaining.value >= 0) return formatClock(remaining.value);
@@ -521,18 +443,6 @@ const wordsRule = computed(() => {
     return 'no word minimum';
 });
 
-// «CEFR B2 · ≈ IELTS band 6.5»
-const assessmentLabel = computed(() => {
-    const a = review.value?.assessment;
-    if (!a) return '';
-    return [
-        a.cefr ? `CEFR ${a.cefr}` : null,
-        a.score ? `≈ ${a.scale} ${a.score}` : null,
-    ]
-        .filter(Boolean)
-        .join(' · ');
-});
-
 // Написанное, но не проверенное — не даём потерять переключением.
 const locked = computed(() => !!text.value.trim() && !review.value);
 
@@ -543,7 +453,7 @@ function reset() {
     error.value = '';
     overtime.value = false;
     usedSec.value = null;
-    if (prompt.value) countdown.start(type.value.minutes);
+    if (prompt.value && !props.untimed) countdown.start(type.value.minutes);
 }
 
 watch(
@@ -573,37 +483,6 @@ function nextPrompt() {
     void openTopic(type.value.key, prompt.value?.id);
 }
 
-// Split the reviewed text into plain segments and highlighted mistakes.
-// Each {n} anchor sits right after its mistake, so we colour the matching
-// `mistakes[n-1].mistake` fragment in the preceding text.
-const parts = computed<Part[]>(() => {
-    const src = review.value?.text_with_ankors ?? '';
-    const mistakes = review.value?.mistakes ?? [];
-    const out: Part[] = [];
-    const re = /\{(\d+)\}/g;
-    let last = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(src)) !== null) {
-        const n = Number(m[1]);
-        const segment = src.slice(last, m.index);
-        const frag = mistakes[n - 1]?.mistake ?? '';
-        const pos = frag ? segment.lastIndexOf(frag) : -1;
-        if (pos !== -1) {
-            if (pos > 0) out.push({ type: 'text', value: segment.slice(0, pos) });
-            out.push({ type: 'mistake', value: frag, n });
-            const after = segment.slice(pos + frag.length);
-            if (after) out.push({ type: 'text', value: after });
-        } else {
-            // Fragment not found in the text — show the number as a marker.
-            if (segment) out.push({ type: 'text', value: segment });
-            out.push({ type: 'mistake', value: `[${n}]`, n });
-        }
-        last = m.index + m[0].length;
-    }
-    if (last < src.length) out.push({ type: 'text', value: src.slice(last) });
-    return out;
-});
-
 async function submit() {
     if (!prompt.value || !text.value.trim() || loading.value) return;
     loading.value = true;
@@ -612,23 +491,29 @@ async function submit() {
     const used = countdown.elapsedSec.value;
 
     try {
-        review.value = await $fetch<Review>('/api/gpt/rec', {
+        review.value = await $fetch<WritingReview>('/api/gpt/rec', {
             method: 'POST',
-            body: {
-                exam: examStore.exam,
-                task: type.value.key,
-                topic: writingPromptText(prompt.value),
-                text: text.value.trim(),
-                recheck: checkedOnce.value,
-            },
+            body:
+                props.assignmentId !== undefined
+                    ? {
+                          text: text.value.trim(),
+                          assignment_id: props.assignmentId,
+                          task_id: writingTaskId(prompt.value.id),
+                      }
+                    : {
+                          exam: exam.value,
+                          task: type.value.key,
+                          topic: writingPromptText(prompt.value),
+                          text: text.value.trim(),
+                          recheck: checkedOnce.value,
+                      },
         });
         checkedOnce.value = true;
         countdown.stop();
-        usedSec.value = used;
+        usedSec.value = props.untimed ? null : used;
         emit('done');
     } catch (e) {
-        error.value =
-            e instanceof Error ? e.message : 'Failed to check the text';
+        error.value = apiError(e, 'Failed to check the text');
     } finally {
         loading.value = false;
     }

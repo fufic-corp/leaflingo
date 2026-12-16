@@ -14,6 +14,9 @@ import {
     writingTaskId,
     writingTopicIndex,
     writingTypes,
+    type DailyWritingTask,
+    type WritingTopicIndex,
+    type WritingTaskType,
 } from '#shared/utils/writing';
 import type { Database, Json } from '../../../app/types/database.types';
 
@@ -57,16 +60,8 @@ type Bucket = { blocks: Item[]; singles: Item[] };
 
 export type SessionPart =
     | { key: QuizSkill; task_ids: number[]; minutes: number }
-    | {
-          key: 'writing';
-          // тип текста и задание: встроенное из shared/utils/writing.ts
-          // или 'task-<id>' — тема из tasks (type = 'writing')
-          task: string;
-          prompt_id: string;
-          // текст задания — для старых клиентов и как запасной вариант
-          topic: string;
-          minutes: number;
-      };
+    // minutes — на все задания вместе
+    | { key: 'writing'; tasks: DailyWritingTask[]; minutes: number };
 
 function shuffle<T>(arr: T[]): T[] {
     const a = [...arr];
@@ -218,11 +213,11 @@ export default defineEventHandler(async event => {
     return created;
 });
 
-// Writing дня: случайный тип текста экзамена, у которого есть темы (у TOEFL —
-// письмо или дискуссия), и случайная тема этого типа. Темы IELTS и TOEFL —
-// только из tasks (type = 'writing', id 'task-<id>'), у TestDaF — ещё
-// встроенные. Сначала лёгкий индекс (id и тип), потом одна выбранная тема.
-// Тем нет или не загрузились — день без writing.
+// Writing дня: по одному заданию каждого типа текста экзамена, как в реальном
+// тесте (у TOEFL — письмо, затем дискуссия), со случайной темой. Темы IELTS и
+// TOEFL — только из tasks (type = 'writing', id 'task-<id>'), у TestDaF — ещё
+// встроенные. Сначала лёгкий индекс (id и тип), потом только выбранные темы.
+// Тип без тем пропускаем; тем нет совсем или не загрузились — день без writing.
 async function pickWriting(
     client: UserClient,
     exam: string,
@@ -246,10 +241,27 @@ async function pickWriting(
     }
 
     const index = writingTopicIndex(exam, rows);
-    const types = writingTypes(exam).filter(t => index[t.key]?.length);
-    if (!types.length) return null;
-    const type = types[Math.floor(Math.random() * types.length)]!;
-    const promptId = pickWritingTopic(index, type.key)!;
+    const picked = await Promise.all(
+        writingTypes(exam).map(type => pickWritingTask(client, exam, index, type)),
+    );
+    const tasks = picked.filter(t => t !== null);
+    if (!tasks.length) return null;
+    return {
+        key: 'writing',
+        tasks,
+        minutes: tasks.reduce((sum, t) => sum + t.minutes, 0),
+    };
+}
+
+// Случайная тема одного типа; null — тем нет или тема не загрузилась.
+async function pickWritingTask(
+    client: UserClient,
+    exam: string,
+    index: WritingTopicIndex,
+    type: WritingTaskType,
+) {
+    const promptId = pickWritingTopic(index, type.key);
+    if (!promptId) return null;
 
     let prompt = builtInWritingPrompt(exam, promptId) ?? null;
     const taskId = writingTaskId(promptId);
@@ -265,7 +277,6 @@ async function pickWriting(
     if (!prompt) return null;
 
     return {
-        key: 'writing',
         task: type.key,
         prompt_id: prompt.id,
         topic: writingPromptText(prompt),

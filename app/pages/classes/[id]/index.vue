@@ -196,7 +196,7 @@
 <script setup lang="ts">
 import { EXAM_LABELS, type ExamValue } from '#shared/utils/exams';
 
-type Progress = { total: number; done: number; correct: number; last_activity: string | null };
+type Progress = { total: number; done: number; graded: number; correct: number; last_activity: string | null };
 type ClassData = {
     class: {
         id: number;

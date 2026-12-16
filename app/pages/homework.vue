@@ -57,7 +57,7 @@ type Item = {
     created_at: string;
     personal: boolean;
     class: { id: number; name: string; exam: string; tutor: string | null } | null;
-    progress: { total: number; done: number; correct: number; last_activity: string | null };
+    progress: { total: number; done: number; graded: number; correct: number; last_activity: string | null };
 };
 
 const items = ref<Item[]>([]);

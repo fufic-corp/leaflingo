@@ -3,6 +3,17 @@
 // Правило то же, что в SQL: засчитывается ПОСЛЕДНЯЯ попытка ученика по
 // каждому заданию, и только по заданиям, которые входят в домашку.
 
+import { serverSupabaseServiceRole } from '#supabase/server';
+import type { H3Event } from 'h3';
+import type { Database, Json } from '../../app/types/database.types';
+import { isExam, type ExamValue } from '#shared/utils/exams';
+import type { TaskResult } from '#shared/utils/homework';
+import {
+    WRITING_TASK_TYPE,
+    writingPromptFromTask,
+    writingPromptText,
+    type WritingReview,
+} from '#shared/utils/writing';
 import { dbFail, type UserClient } from './api';
 
 export type AssignmentTaskRow = { assignment_id: number; task_id: number };
@@ -10,12 +21,13 @@ export type AttemptRow = {
     assignment_id: number | null;
     user_id: string;
     task_id: number;
-    correct: boolean;
+    correct: boolean | null; // null — writing: текст с разбором, не верно/неверно
     answered_at: string;
 };
 export type StudentProgress = {
     total: number;
     done: number;
+    graded: number; // из done: с ответом верно/неверно, процент — от них
     correct: number;
     last_activity: string | null;
 };
@@ -50,10 +62,12 @@ export function progressByAssignment(
         const p = byUser.get(a.user_id) ?? {
             total: taskSets.get(aid)?.size ?? 0,
             done: 0,
+            graded: 0,
             correct: 0,
             last_activity: null,
         };
         p.done++;
+        if (a.correct !== null) p.graded++;
         if (a.correct) p.correct++;
         if (!p.last_activity || p.last_activity < a.answered_at)
             p.last_activity = a.answered_at;
@@ -66,6 +80,7 @@ export function progressByAssignment(
         result.get(assignmentId)?.get(userId) ?? {
             total: totalOf(assignmentId),
             done: 0,
+            graded: 0,
             correct: 0,
             last_activity: null,
         };
@@ -100,4 +115,119 @@ export async function loadProgressData(
     if (attemptsRes.error) dbFail(attemptsRes.error);
 
     return progressByAssignment(tasksRes.data ?? [], attemptsRes.data ?? []);
+}
+
+// Попытки одного ученика по домашке -> результат по каждому заданию. Чьи
+// попытки видны, решает RLS: ученику — свои, викладачу — его учеников.
+export async function loadTaskResults(
+    client: UserClient,
+    assignmentId: number,
+    studentId: string,
+): Promise<Record<number, TaskResult>> {
+    const { data, error } = await client
+        .from('task_attempts')
+        .select('task_id, correct, answered_at, answer, review')
+        .eq('assignment_id', assignmentId)
+        .eq('user_id', studentId)
+        .order('answered_at', { ascending: false });
+    if (error) dbFail(error);
+
+    const results: Record<number, TaskResult> = {};
+    for (const a of data) {
+        // Отсортировано по убыванию: первая встреченная попытка — последняя.
+        const r = (results[a.task_id] ??= {
+            attempts: 0,
+            last_correct: a.correct,
+            last_at: a.answered_at,
+            submissions: [],
+        });
+        r.attempts++;
+        if (a.answer !== null && a.review !== null)
+            r.submissions.push({
+                answer: a.answer,
+                review: a.review as unknown as WritingReview,
+                answered_at: a.answered_at,
+            });
+    }
+    return results;
+}
+
+// Задание writing в домашке текущего ученика. Экзамен, тип и тема — из БД, а
+// не из запроса: разбор увидит викладач.
+export type HomeworkWriting = {
+    assignmentId: number;
+    taskId: number;
+    exam: ExamValue;
+    task: string | null;
+    topic: string;
+    firstTry: boolean;
+};
+
+export async function loadHomeworkWriting(
+    client: UserClient,
+    userId: string,
+    assignmentId: number,
+    taskId: number,
+): Promise<HomeworkWriting> {
+    const [allowedRes, taskRes, triesRes] = await Promise.all([
+        client.rpc('can_do_assignment_task', {
+            p_assignment_id: assignmentId,
+            p_task_id: taskId,
+        }),
+        client
+            .from('tasks')
+            .select('id, exam, task_text, content')
+            .eq('id', taskId)
+            .eq('type', WRITING_TASK_TYPE)
+            .maybeSingle(),
+        // answer — заодно проверка, что миграция с этой колонкой применена:
+        // иначе текст проверили бы, но не сохранили.
+        client
+            .from('task_attempts')
+            .select('id, answer')
+            .eq('assignment_id', assignmentId)
+            .eq('task_id', taskId)
+            .eq('user_id', userId)
+            .limit(1),
+    ]);
+    if (allowedRes.error) dbFail(allowedRes.error);
+    if (taskRes.error) dbFail(taskRes.error);
+    if (triesRes.error) dbFail(triesRes.error);
+
+    const row = taskRes.data;
+    const prompt = row && writingPromptFromTask(row);
+    if (!allowedRes.data || !row || !prompt || !isExam(row.exam))
+        throw createError({
+            statusCode: 403,
+            statusMessage: 'This task is not part of your assignment',
+        });
+    return {
+        assignmentId,
+        taskId,
+        exam: row.exam,
+        task: (row.content as { task?: string } | null)?.task ?? null,
+        topic: writingPromptText(prompt),
+        firstTry: !triesRes.data.length,
+    };
+}
+
+// Текст с разбором пишет только сервер (см. 20261216010000_writing_homework).
+// Право ученика на задание уже проверил loadHomeworkWriting.
+export async function saveHomeworkWriting(
+    event: H3Event,
+    userId: string,
+    homework: HomeworkWriting,
+    answer: string,
+    review: WritingReview,
+) {
+    const { error } = await serverSupabaseServiceRole<Database>(event)
+        .from('task_attempts')
+        .insert({
+            user_id: userId,
+            task_id: homework.taskId,
+            assignment_id: homework.assignmentId,
+            answer,
+            review: review as unknown as Json,
+        });
+    if (error) dbFail(error);
 }

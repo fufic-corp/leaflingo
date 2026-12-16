@@ -28,7 +28,7 @@
         <div class="flex w-40 flex-col gap-1.5">
             <div class="flex justify-between text-xs font-semibold text-neutral-500">
                 <span>{{ progress.done }}/{{ progress.total }} done</span>
-                <span v-if="progress.done">{{ percent(progress.correct, progress.done) }}% correct</span>
+                <span v-if="progress.graded">{{ percent(progress.correct, progress.graded) }}% correct</span>
             </div>
             <div class="h-2 overflow-hidden rounded-full bg-neutral-100">
                 <div
@@ -47,7 +47,7 @@ const props = defineProps<{
     dueAt: string | null;
     personal?: boolean;
     subtitle?: string;
-    progress: { total: number; done: number; correct: number; last_activity: string | null };
+    progress: { total: number; done: number; graded: number; correct: number; last_activity: string | null };
 }>();
 
 const finished = computed(

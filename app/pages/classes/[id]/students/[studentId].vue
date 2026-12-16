@@ -34,7 +34,7 @@
                     <p class="text-sm text-neutral-500">tasks answered</p>
                 </div>
                 <div class="rounded-2xl bg-neutral-50 p-5">
-                    <p class="text-2xl font-bold text-neutral-900">{{ stats.done ? `${percent(stats.correct, stats.done)}%` : '—' }}</p>
+                    <p class="text-2xl font-bold text-neutral-900">{{ stats.graded ? `${percent(stats.correct, stats.graded)}%` : '—' }}</p>
                     <p class="text-sm text-neutral-500">correct</p>
                 </div>
             </div>
@@ -60,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-type Progress = { total: number; done: number; correct: number; last_activity: string | null };
+type Progress = { total: number; done: number; graded: number; correct: number; last_activity: string | null };
 type StudentData = {
     class: { id: number; name: string; exam: string };
     student: { id: string; username: string; email: string; avatar_url: string | null; joined_at: string };
@@ -86,15 +86,17 @@ const stats = computed(() => {
     let finished = 0;
     let done = 0;
     let total = 0;
+    let graded = 0;
     let correct = 0;
     for (const a of data.value?.assignments ?? []) {
         const p = a.progress;
         if (p.total > 0 && p.done >= p.total) finished++;
         done += p.done;
         total += p.total;
+        graded += p.graded;
         correct += p.correct;
     }
-    return { finished, done, total, correct };
+    return { finished, done, total, graded, correct };
 });
 
 onMounted(async () => {

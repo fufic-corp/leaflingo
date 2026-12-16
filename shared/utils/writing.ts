@@ -19,6 +19,7 @@
 //    ориентир от 200 слов. Aufgabe 2 (пересказ текста и графика) не берём:
 //    нужна графика.
 import type { ExamValue } from './exams';
+import type { CefrLevel } from './stats';
 
 export type WritingPrompt = {
     id: string;
@@ -261,4 +262,44 @@ export function writingPromptText(prompt: WritingPrompt): string {
     for (const p of prompt.points ?? []) lines.push(`- ${p}`);
     for (const p of prompt.posts ?? []) lines.push(`${p.author}: ${p.text}`);
     return lines.join('\n');
+}
+
+// Разбор текста: ответ POST /api/gpt/rec и task_attempts.review в домашках.
+export type WritingMistake = {
+    mistake: string; // ошибочный фрагмент
+    explanation: string; // почему это ошибка
+    proposition: string; // как исправить
+};
+// Примерный уровень всего текста: CEFR + балл по шкале экзамена.
+export type WritingAssessment = {
+    cefr: CefrLevel | null;
+    score: string | null; // "6.5", "4.5", "TDN 4"
+    scale: string; // подпись шкалы: «IELTS band», «TOEFL band», «TestDaF»
+    comment: string; // что держит текст на этом уровне и что улучшить
+};
+export type WritingReview = {
+    text_with_ankors: string; // текст с метками {n} после каждой ошибки
+    mistakes: WritingMistake[];
+    assessment: WritingAssessment | null;
+};
+
+// Одно задание writing в дневной сессии (daily_sessions.parts).
+export type DailyWritingTask = {
+    // тип текста и id темы: встроенной или 'task-<id>' из tasks
+    task?: string;
+    prompt_id?: string;
+    // текст задания — запасной вариант, если тему удалили
+    topic?: string;
+    minutes?: number;
+};
+
+// Задания куска writing по порядку (у TOEFL — письмо, затем дискуссия).
+// Сессии, созданные до появления tasks, хранят одно задание прямо в куске.
+export function dailyWritingTasks(
+    part: (DailyWritingTask & { tasks?: DailyWritingTask[] }) | null | undefined,
+): DailyWritingTask[] {
+    if (!part) return [];
+    if (part.tasks?.length) return part.tasks;
+    const { task, prompt_id, topic, minutes } = part;
+    return [{ task, prompt_id, topic, minutes }];
 }

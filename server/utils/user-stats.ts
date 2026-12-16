@@ -92,7 +92,7 @@ async function computeQuizStats(
             if (!firstTries.has(a.task_id))
                 firstTries.set(a.task_id, {
                     skill: a.tasks.skill,
-                    correct: a.correct,
+                    correct: a.correct === true,
                 });
         if (data.length < PAGE) break;
     }
