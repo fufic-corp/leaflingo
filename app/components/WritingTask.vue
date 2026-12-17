@@ -155,7 +155,7 @@
                     v-if="!overtime"
                     type="button"
                     class="btn-ghost shrink-0 text-amber-900 hover:bg-amber-100 hover:text-amber-950"
-                    @click="overtime = true"
+                    @click="keepWriting"
                 >
                     Keep writing
                 </button>
@@ -398,8 +398,12 @@ const checkedOnce = ref(false);
 
 // --- таймер ---
 const countdown = useCountdown();
-// После «Keep writing» таймер показывает время сверх лимита.
+// На нуле таймер стоит; после «Keep writing» считает время сверх лимита.
 const overtime = ref(false);
+function keepWriting() {
+    overtime.value = true;
+    countdown.extend();
+}
 // Время на момент отправки на проверку.
 const usedSec = ref<number | null>(null);
 
@@ -418,10 +422,9 @@ const frozen = computed(
     () => submitted.value || (timeUp.value && !overtime.value && !review.value),
 );
 
-const timerLabel = computed(() => {
-    if (remaining.value >= 0) return formatClock(remaining.value);
-    return overtime.value ? `+${formatClock(remaining.value)}` : '0:00';
-});
+const timerLabel = computed(
+    () => `${remaining.value < 0 ? '+' : ''}${formatClock(remaining.value)}`,
+);
 const timerClass = computed(() => {
     if (review.value) return 'bg-neutral-100 text-neutral-600';
     if (remaining.value <= 60) return 'bg-red-50 text-red-600';

@@ -1,7 +1,8 @@
 // Обратный отсчёт для письменных заданий.
 // Время считается от момента старта по Date.now(), а не по числу тиков:
 // таймер не отстаёт, когда браузер притормаживает фоновую вкладку.
-// После нуля продолжает идти в минус — это время сверх лимита.
+// На нуле останавливается сам. Дальше, в минус (время сверх лимита), идёт
+// только после extend().
 export function useCountdown() {
     const durationSec = ref(0);
     const startedAt = ref<number | null>(null);
@@ -14,19 +15,39 @@ export function useCountdown() {
         timer = null;
     }
 
+    // Момент, дальше которого время не считаем; после extend() его нет.
+    let limit = Infinity;
+
+    function run(from: number, until: number) {
+        clear();
+        limit = until;
+        startedAt.value = from;
+        stoppedAt.value = null;
+        now.value = Date.now();
+        timer = setInterval(() => {
+            now.value = Date.now();
+            if (now.value >= limit) stop();
+        }, 250);
+    }
+
     // Запускать только на клиенте (onMounted / обработчики).
     function start(minutes: number) {
-        clear();
         durationSec.value = minutes * 60;
-        startedAt.value = Date.now();
-        stoppedAt.value = null;
-        now.value = startedAt.value;
-        timer = setInterval(() => (now.value = Date.now()), 250);
+        const from = Date.now();
+        run(from, from + durationSec.value * 1000);
+    }
+
+    // Продолжить сверх лимита: отсчёт идёт с нуля от этого момента, время
+    // ожидания после остановки не считается.
+    function extend() {
+        if (!expired.value) return;
+        run(Date.now() - durationSec.value * 1000, Infinity);
     }
 
     function stop() {
         if (startedAt.value === null || stoppedAt.value !== null) return;
-        stoppedAt.value = Date.now();
+        // Не позже лимита, даже если тик опоздал (фоновая вкладка, сон).
+        stoppedAt.value = Math.min(Date.now(), limit);
         clear();
     }
 
@@ -46,7 +67,7 @@ export function useCountdown() {
         () => startedAt.value !== null && stoppedAt.value === null,
     );
 
-    return { durationSec, elapsedSec, remainingSec, expired, running, start, stop };
+    return { durationSec, elapsedSec, remainingSec, expired, running, start, extend, stop };
 }
 
 // 425 → "7:05"
