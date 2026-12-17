@@ -2,7 +2,7 @@
     <Teleport to="body">
         <TransitionGroup
             tag="div"
-            class="pointer-events-none fixed right-6 bottom-6 z-50 flex w-80 max-w-[calc(100vw-3rem)] flex-col gap-3"
+            class="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-80 sm:gap-3"
             enter-from-class="translate-y-4 opacity-0"
             enter-active-class="transition-all duration-300 ease-out"
             leave-to-class="translate-x-6 opacity-0"
@@ -11,7 +11,7 @@
             <div
                 v-for="w in visible"
                 :key="w.id"
-                class="pointer-events-auto rounded-2xl bg-white p-5 shadow-xl shadow-violet-900/10 ring-1 ring-neutral-200"
+                class="pointer-events-auto rounded-2xl bg-white p-4 shadow-xl shadow-violet-900/10 ring-1 ring-neutral-200 sm:p-5"
             >
                 <div class="flex items-center justify-between gap-3">
                     <span
@@ -30,11 +30,12 @@
                     </button>
                 </div>
                 <p
-                    class="mt-2 text-2xl font-bold tracking-tight text-neutral-900"
+                    class="mt-1 text-xl font-bold tracking-tight text-neutral-900 sm:mt-2 sm:text-2xl"
                 >
                     {{ w.word }}
                 </p>
-                <p class="mt-1 text-[15px] leading-6 text-neutral-600">
+                <!-- на телефоне два напоминания не должны закрывать полэкрана -->
+                <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-neutral-600 sm:line-clamp-none">
                     {{ w.description }}
                 </p>
             </div>

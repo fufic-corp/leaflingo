@@ -1,10 +1,14 @@
 // Дневная сессия: состав и прогресс приходят с сервера (/api/session/*),
 // стор хранит их и даёт производные состояния для трека и плеера.
 
-export type SessionPart = {
+import type { DailyWritingTask } from '#shared/utils/writing';
+
+// Поля DailyWritingTask прямо в куске — только у старых сессий writing,
+// читать задания через dailyWritingTasks(part).
+export type SessionPart = DailyWritingTask & {
     key: string;
     task_ids?: number[];
-    topic?: string;
+    tasks?: DailyWritingTask[];
     /* оценка длительности куска, посчитанная генератором */
     minutes?: number;
 };
@@ -12,6 +16,8 @@ export type PartProgress = {
     done: boolean;
     correct?: number;
     total?: number;
+    // writing: сколько заданий уже проверено
+    tasks_done?: number;
 };
 export type DailySession = {
     id: number;
@@ -48,15 +54,19 @@ export const useSessionStore = defineStore('session', () => {
         loading.value = false;
     }
 
-    // Отметить кусок пройденным; сервер возвращает обновлённую сессию.
-    async function completePart(part: string, correct?: number, total?: number) {
+    // Отметить кусок (у writing — очередное задание) пройденным; сервер
+    // возвращает обновлённую сессию.
+    async function completePart(
+        part: string,
+        result: { correct?: number; total?: number; tasks_done?: number },
+    ) {
         if (!session.value) return;
         try {
             session.value = await $fetch<DailySession>(
                 '/api/session/progress',
                 {
                     method: 'POST',
-                    body: { exam: session.value.exam, part, correct, total },
+                    body: { exam: session.value.exam, part, ...result },
                 },
             );
         } catch (e) {

@@ -1,9 +1,12 @@
 // POST /api/session/progress
 // Отмечает кусок сегодняшней сессии пройденным (с результатом для квизов).
-// Body: { exam, part, correct?, total? }. Возвращает обновлённую сессию.
+// Body: { exam, part, correct?, total?, tasks_done? }. Возвращает обновлённую
+// сессию. tasks_done — сколько заданий writing уже проверено: кусок пройден,
+// когда проверены все (у TOEFL их два).
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { EXAMS } from '#shared/utils/exams';
+import { dailyWritingTasks, type DailyWritingTask } from '#shared/utils/writing';
 import type { Database, Json } from '../../../app/types/database.types';
 
 const VALID_EXAMS: readonly string[] = EXAMS;
@@ -19,6 +22,7 @@ export default defineEventHandler(async event => {
         part?: string;
         correct?: number;
         total?: number;
+        tasks_done?: number;
     }>(event);
     const exam = String(body?.exam ?? '');
     const part = String(body?.part ?? '');
@@ -33,7 +37,7 @@ export default defineEventHandler(async event => {
 
     const { data: row } = await client
         .from('daily_sessions')
-        .select('id, progress')
+        .select('id, parts, progress')
         .eq('exam', exam)
         .eq('session_date', today)
         .maybeSingle();
@@ -43,10 +47,17 @@ export default defineEventHandler(async event => {
             statusMessage: 'no session for today',
         });
 
+    const saved = (row.progress ?? {}) as Record<
+        string,
+        { done?: boolean; tasks_done?: number } | undefined
+    >;
     const progress = {
-        ...((row.progress as Record<string, unknown> | null) ?? {}),
+        ...saved,
         [part]: {
             done: true,
+            ...(part === 'writing' && Number.isInteger(body?.tasks_done)
+                ? writingProgress(row.parts, saved.writing, body.tasks_done!)
+                : {}),
             ...(typeof body?.correct === 'number' &&
             typeof body?.total === 'number'
                 ? { correct: body.correct, total: body.total }
@@ -64,3 +75,17 @@ export default defineEventHandler(async event => {
         throw createError({ statusCode: 500, statusMessage: error.message });
     return updated;
 });
+
+// Пройденный кусок остаётся пройденным, когда его проходят ещё раз.
+function writingProgress(
+    parts: Json,
+    saved: { done?: boolean; tasks_done?: number } | undefined,
+    tasksDone: number,
+) {
+    const part = (
+        parts as unknown as ({ key: string; tasks?: DailyWritingTask[] } & DailyWritingTask)[]
+    ).find(p => p.key === 'writing');
+    const total = dailyWritingTasks(part).length;
+    const done = Math.min(total, Math.max(tasksDone, saved?.tasks_done ?? 0));
+    return { done: !!saved?.done || done >= total, tasks_done: done };
+}

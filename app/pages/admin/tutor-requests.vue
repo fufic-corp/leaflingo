@@ -15,7 +15,7 @@
 
         <template v-else>
             <!-- Фильтр по статусу -->
-            <div class="flex gap-1.5">
+            <div class="flex flex-wrap gap-1.5">
                 <button
                     v-for="s in STATUSES"
                     :key="s.value"

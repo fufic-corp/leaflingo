@@ -56,13 +56,17 @@
                     </div>
                 </div>
 
-                <input v-model="search" class="input py-2.5 text-sm" placeholder="Search by question or material title" />
+                <input v-model="search" class="input py-2.5 text-sm" placeholder="Search by question, material or type, e.g. email" />
 
                 <div v-if="tasksLoading" class="flex flex-col gap-2">
                     <div v-for="i in 4" :key="i" class="h-16 animate-pulse rounded-2xl bg-neutral-100" />
                 </div>
                 <p v-else-if="!groups.length" class="text-sm text-neutral-500">
-                    No {{ examLabel }} tasks for this filter.
+                    <template v-if="search.trim()">No tasks match your search.</template>
+                    <template v-else-if="skill">No {{ examLabel }} {{ skill }} tasks yet.</template>
+                    <template v-else>
+                        There are no {{ examLabel }} tasks yet. An admin can add them on the “Add tasks” page.
+                    </template>
                 </p>
 
                 <div v-else class="flex flex-col gap-3">
@@ -96,18 +100,18 @@
                                 :checked="selected.has(t.id)"
                                 @change="toggle(t.id)"
                             />
-                            <span class="flex-1 text-sm text-neutral-700">
+                            <span class="line-clamp-3 flex-1 text-sm text-neutral-700">
                                 {{ t.task_text || '(fill in the blanks)' }}
                             </span>
                             <span class="shrink-0 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-500">
-                                {{ TYPE_LABEL[t.type] ?? t.type }}
+                                {{ typeLabel(t) }}
                             </span>
                         </label>
                     </div>
                 </div>
             </section>
 
-            <div class="sticky bottom-0 -mx-8 flex items-center gap-4 border-t border-neutral-100 bg-white/95 px-8 py-4 backdrop-blur">
+            <div class="sticky bottom-0 -mx-4 flex items-center gap-4 border-t border-neutral-100 bg-white/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <button class="btn px-6 py-3" :disabled="saving || !selected.size || !form.title.trim()">
                     Assign {{ selected.size }} {{ selected.size === 1 ? 'task' : 'tasks' }}
                 </button>
@@ -119,6 +123,7 @@
 
 <script setup lang="ts">
 import { EXAM_LABELS, type ExamValue } from '#shared/utils/exams';
+import { findWritingType, WRITING_TASK_TYPE } from '#shared/utils/writing';
 
 type BankTask = {
     id: number;
@@ -126,6 +131,7 @@ type BankTask = {
     type: string;
     skill: string;
     material_id: number | null;
+    task: string | null; // writing: тип текста ('email', 'essay')
     materials: { id: number; title: string; kind: string } | null;
 };
 type Group = { key: string; material: BankTask['materials']; tasks: BankTask[] };
@@ -184,13 +190,21 @@ const examLabel = computed(() =>
     cls.value ? (EXAM_LABELS[cls.value.class.exam as ExamValue] ?? cls.value.class.exam) : '',
 );
 
+// «single», «Write an Email» — тип вопроса или письменного задания.
+function typeLabel(t: BankTask) {
+    if (t.type === WRITING_TASK_TYPE)
+        return findWritingType(cls.value?.class.exam ?? '', t.task).label;
+    return TYPE_LABEL[t.type] ?? t.type;
+}
+
 // Задания с материалом — блоками, одиночки — каждое своей группой.
 const groups = computed<Group[]>(() => {
     const q = search.value.trim().toLowerCase();
     const match = (t: BankTask) =>
         !q ||
         (t.task_text ?? '').toLowerCase().includes(q) ||
-        (t.materials?.title ?? '').toLowerCase().includes(q);
+        (t.materials?.title ?? '').toLowerCase().includes(q) ||
+        typeLabel(t).toLowerCase().includes(q);
 
     const byMaterial = new Map<number, Group>();
     const singles: Group[] = [];

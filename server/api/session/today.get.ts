@@ -5,7 +5,19 @@
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { EXAMS } from '#shared/utils/exams';
-import { WRITING_TOPICS } from '#shared/utils/topics';
+import {
+    builtInWritingPrompt,
+    pickWritingTopic,
+    WRITING_TASK_TYPE,
+    writingPromptFromTask,
+    writingPromptText,
+    writingTaskId,
+    writingTopicIndex,
+    writingTypes,
+    type DailyWritingTask,
+    type WritingTopicIndex,
+    type WritingTaskType,
+} from '#shared/utils/writing';
 import type { Database, Json } from '../../../app/types/database.types';
 
 const VALID_EXAMS: readonly string[] = EXAMS;
@@ -13,8 +25,9 @@ const VALID_EXAMS: readonly string[] = EXAMS;
 // Сессия собирается под бюджет времени, а не под число вопросов.
 // Оценки в секундах: на вопрос по его типу + на знакомство с материалом
 // блока. Посчитанные минуты сохраняются в кусках и питают трек на фронте.
-const SESSION_BUDGET_SEC = 40 * 60;
-const WRITING_SEC = 10 * 60;
+// Writing идёт сверх бюджета квизов: его время — как в реальном экзамене
+// (shared/utils/writing.ts), поэтому сессия IELTS/TestDaF длиннее TOEFL.
+const QUIZ_BUDGET_SEC = 30 * 60;
 
 const TASK_SEC: Record<string, number> = {
     single_choice: 40,
@@ -47,7 +60,8 @@ type Bucket = { blocks: Item[]; singles: Item[] };
 
 export type SessionPart =
     | { key: QuizSkill; task_ids: number[]; minutes: number }
-    | { key: 'writing'; topic: string; minutes: number };
+    // minutes — на все задания вместе
+    | { key: 'writing'; tasks: DailyWritingTask[]; minutes: number };
 
 function shuffle<T>(arr: T[]): T[] {
     const a = [...arr];
@@ -151,14 +165,13 @@ export default defineEventHandler(async event => {
         buckets[skill].blocks = [...blockMaps[skill].values()];
     }
 
-    // Бюджет квиз-кусков: всё, что осталось после writing, поровну между
-    // скиллами, у которых есть задания. Пустые куски в сессию не попадают.
+    // Бюджет квиз-кусков поровну между скиллами, у которых есть задания.
+    // Пустые куски в сессию не попадают.
     const availableSkills = QUIZ_SKILLS.filter(
         k => buckets[k].blocks.length || buckets[k].singles.length,
     );
     const quizBudget = availableSkills.length
-        ? Math.max(0, SESSION_BUDGET_SEC - WRITING_SEC) /
-          availableSkills.length
+        ? QUIZ_BUDGET_SEC / availableSkills.length
         : 0;
 
     const parts: SessionPart[] = [];
@@ -171,13 +184,8 @@ export default defineEventHandler(async event => {
                 minutes: Math.max(1, Math.round(sec / 60)),
             });
     }
-    parts.push({
-        key: 'writing',
-        topic: WRITING_TOPICS[
-            Math.floor(Math.random() * WRITING_TOPICS.length)
-        ]!,
-        minutes: Math.round(WRITING_SEC / 60),
-    });
+    const writing = await pickWriting(client, exam);
+    if (writing) parts.push(writing);
 
     const { data: created, error } = await client
         .from('daily_sessions')
@@ -204,3 +212,74 @@ export default defineEventHandler(async event => {
     }
     return created;
 });
+
+// Writing дня: по одному заданию каждого типа текста экзамена, как в реальном
+// тесте (у TOEFL — письмо, затем дискуссия), со случайной темой. Темы IELTS и
+// TOEFL — только из tasks (type = 'writing', id 'task-<id>'), у TestDaF — ещё
+// встроенные. Сначала лёгкий индекс (id и тип), потом только выбранные темы.
+// Тип без тем пропускаем; тем нет совсем или не загрузились — день без writing.
+async function pickWriting(
+    client: UserClient,
+    exam: string,
+): Promise<SessionPart | null> {
+    const PAGE = 1000; // max_rows PostgREST по умолчанию
+    const rows: { id: number; task: string | null }[] = [];
+    for (let from = 0; ; from += PAGE) {
+        const { data, error } = await client
+            .from('tasks')
+            .select('id, task:content->>task')
+            .eq('exam', exam)
+            .eq('type', WRITING_TASK_TYPE)
+            .order('id')
+            .range(from, from + PAGE - 1);
+        if (error) {
+            console.error('writing topics load failed:', error.message);
+            break;
+        }
+        rows.push(...data);
+        if (data.length < PAGE) break;
+    }
+
+    const index = writingTopicIndex(exam, rows);
+    const picked = await Promise.all(
+        writingTypes(exam).map(type => pickWritingTask(client, exam, index, type)),
+    );
+    const tasks = picked.filter(t => t !== null);
+    if (!tasks.length) return null;
+    return {
+        key: 'writing',
+        tasks,
+        minutes: tasks.reduce((sum, t) => sum + t.minutes, 0),
+    };
+}
+
+// Случайная тема одного типа; null — тем нет или тема не загрузилась.
+async function pickWritingTask(
+    client: UserClient,
+    exam: string,
+    index: WritingTopicIndex,
+    type: WritingTaskType,
+) {
+    const promptId = pickWritingTopic(index, type.key);
+    if (!promptId) return null;
+
+    let prompt = builtInWritingPrompt(exam, promptId) ?? null;
+    const taskId = writingTaskId(promptId);
+    if (!prompt && taskId) {
+        const { data, error } = await client
+            .from('tasks')
+            .select('id, task_text, content')
+            .eq('id', taskId)
+            .maybeSingle();
+        if (error) console.error('writing topic load failed:', error.message);
+        prompt = data ? writingPromptFromTask(data) : null;
+    }
+    if (!prompt) return null;
+
+    return {
+        task: type.key,
+        prompt_id: prompt.id,
+        topic: writingPromptText(prompt),
+        minutes: type.minutes,
+    };
+}

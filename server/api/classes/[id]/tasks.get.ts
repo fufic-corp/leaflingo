@@ -1,6 +1,7 @@
 // GET /api/classes/:id/tasks?skill=reading
 // Банк заданий для конструктора домашки: только задания экзамена класса.
 // Материал отдаётся кратко (название и тип) — для группировки в списке.
+// task — тип текста у тем writing ('email', 'essay'), у вопросов null.
 
 const SKILLS = ['reading', 'listening', 'writing', 'speaking'];
 
@@ -19,7 +20,9 @@ export default defineEventHandler(async event => {
 
     let query = client
         .from('tasks')
-        .select('id, task_text, type, skill, material_id, materials(id, title, kind)')
+        .select(
+            'id, task_text, type, skill, material_id, task:content->>task, materials(id, title, kind)',
+        )
         .eq('exam', cls.exam)
         .order('material_id', { ascending: true, nullsFirst: false })
         .order('id')

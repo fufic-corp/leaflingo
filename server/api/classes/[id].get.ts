@@ -100,13 +100,13 @@ export default defineEventHandler(async event => {
         let finished = 0;
         let started = 0;
         let correct = 0;
-        let done = 0;
+        let graded = 0;
         for (const sid of targets) {
             const p = progress.get(a.id, sid);
             if (p.done > 0) started++;
             if (total > 0 && p.done >= total) finished++;
             correct += p.correct;
-            done += p.done;
+            graded += p.graded;
         }
         return {
             ...a,
@@ -117,7 +117,7 @@ export default defineEventHandler(async event => {
                 targets: targets.length,
                 started,
                 finished,
-                accuracy: done ? Math.round((correct / done) * 100) : null,
+                accuracy: graded ? Math.round((correct / graded) * 100) : null,
             },
         };
     });

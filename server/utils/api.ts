@@ -120,6 +120,13 @@ export function dbFail(error: DbError): never {
             });
         case '23514':
             throw createError({ statusCode: 400, statusMessage: 'Invalid value' });
+        case '42703': // нет колонки: код новее схемы
+        case 'PGRST204':
+            console.error('db error:', error);
+            throw createError({
+                statusCode: 503,
+                statusMessage: 'Database is out of date: apply the latest migrations',
+            });
         case 'PGRST116':
             throw createError({ statusCode: 404, statusMessage: 'Not found' });
     }

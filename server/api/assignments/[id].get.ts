@@ -4,8 +4,9 @@
 //              по ним ученик проходит квиз, викладач видит превью);
 //   students — прогресс адресатов (assignment_progress: викладачу —
 //              все, ученику — только он сам);
-//   results  — последняя попытка текущего пользователя по каждому
-//              заданию (ученику — чтобы продолжить с непройденных).
+//   results  — результат текущего пользователя по каждому заданию
+//              (ученику — чтобы продолжить с непройденных и увидеть
+//              разбор своих текстов).
 
 type TaskLink = {
     position: number;
@@ -52,7 +53,7 @@ export default defineEventHandler(async event => {
     const a = data as unknown as AssignmentRow;
     const isTutor = a.classes?.tutor_id === userId;
 
-    const [linksRes, progressRes, attemptsRes] = await Promise.all([
+    const [linksRes, progressRes, results] = await Promise.all([
         client
             .from('assignment_tasks')
             .select(
@@ -61,26 +62,14 @@ export default defineEventHandler(async event => {
             .eq('assignment_id', id)
             .order('position'),
         client.rpc('assignment_progress', { p_assignment_id: id }),
-        client
-            .from('task_attempts')
-            .select('task_id, correct, answered_at')
-            .eq('assignment_id', id)
-            .eq('user_id', userId)
-            .order('answered_at', { ascending: false }),
+        loadTaskResults(client, id, userId),
     ]);
     if (linksRes.error) dbFail(linksRes.error);
     if (progressRes.error) dbFail(progressRes.error);
-    if (attemptsRes.error) dbFail(attemptsRes.error);
 
     const tasks = ((linksRes.data ?? []) as unknown as TaskLink[])
         .map(l => l.tasks)
         .filter((t): t is NonNullable<TaskLink['tasks']> => !!t);
-
-    // attempts отсортированы по убыванию — первая встреченная = последняя.
-    const results: Record<number, { correct: boolean; answered_at: string }> = {};
-    for (const at of attemptsRes.data ?? [])
-        if (!results[at.task_id])
-            results[at.task_id] = { correct: at.correct, answered_at: at.answered_at };
 
     return {
         assignment: {

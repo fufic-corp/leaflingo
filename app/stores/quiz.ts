@@ -3,8 +3,6 @@
 // Страница грузит данные и отдаёт сырые задания через start() — стор сам
 // разбирает content в нормализованный вид.
 
-import type { Database } from '~/types/database.types';
-
 export type QuizOption = { text: string | null; correct: boolean };
 export type QuizBlank = { accept: string[] };
 export type QuizMaterial = {
@@ -44,8 +42,6 @@ export type QuizItem = {
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 export const useQuizStore = defineStore('quiz', () => {
-    const supabase = useSupabaseClient<Database>();
-
     const items = ref<QuizItem[]>([]);
     const index = ref(0);
     const selected = ref<number[]>([]); // choice: индексы выбранных вариантов
@@ -166,12 +162,17 @@ export const useQuizStore = defineStore('quiz', () => {
     }
 
     // Каждый ответ фиксируем в task_attempts: это фундамент для прогресса,
-    // повторения тем и аналитики. Ошибка записи не должна ломать прохождение.
+    // повторения тем и аналитики (сервер заодно обновляет user_stats).
+    // Ошибка записи не должна ломать прохождение.
     async function recordAttempt(task_id: number, correct: boolean) {
-        const { error } = await supabase
-            .from('task_attempts')
-            .insert({ task_id, correct });
-        if (error) console.error('task_attempts insert failed:', error);
+        try {
+            await $fetch('/api/attempts', {
+                method: 'POST',
+                body: { task_id, correct },
+            });
+        } catch (err) {
+            console.error('attempt save failed:', err);
+        }
     }
 
     // Check -> Next -> Finish одной кнопкой.
