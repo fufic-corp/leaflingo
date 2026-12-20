@@ -24,6 +24,12 @@
             </label>
         </div>
 
+        <!-- TOEFL: реплики из частей — тоже Writing, только импортом -->
+        <AdminBuildSentence
+            v-if="isWriting && hasBuildSentence(selectedExam)"
+            @saved="task_num_display"
+        />
+
         <!-- Writing: не вопросы, а темы для текста (tasks с type = 'writing') -->
         <AdminWritingPrompts
             v-if="isWriting"
@@ -204,6 +210,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasBuildSentence } from '#shared/utils/build-sentence';
 import { hasCompleteWords } from '#shared/utils/complete-words';
 import type { Database } from '~/types/database.types';
 

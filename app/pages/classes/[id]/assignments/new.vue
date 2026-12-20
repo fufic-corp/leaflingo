@@ -152,6 +152,7 @@ const TYPE_LABEL: Record<string, string> = {
     multiple_choice: 'multiple',
     fill_blank: 'blanks',
     complete_words: 'missing letters',
+    build_sentence: 'build a sentence',
 };
 const MATERIAL_ICON: Record<string, string> = {
     text: 'tabler:file-text',

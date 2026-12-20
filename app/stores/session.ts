@@ -16,7 +16,8 @@ export type PartProgress = {
     done: boolean;
     correct?: number;
     total?: number;
-    // writing: сколько заданий уже проверено
+    // writing: сколько заданий уже проверено; correct и total — за реплики
+    // из частей (TOEFL)
     tasks_done?: number;
 };
 export type DailySession = {

@@ -2,7 +2,8 @@
 // Отмечает кусок сегодняшней сессии пройденным (с результатом для квизов).
 // Body: { exam, part, correct?, total?, tasks_done? }. Возвращает обновлённую
 // сессию. tasks_done — сколько заданий writing уже проверено: кусок пройден,
-// когда проверены все (у TOEFL их два).
+// когда проверены все (у TOEFL их три). Баллы в writing дают только реплики из
+// частей (TOEFL), их результат остаётся, когда потом проверяют тексты.
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
 import { EXAMS } from '#shared/utils/exams';
@@ -49,7 +50,7 @@ export default defineEventHandler(async event => {
 
     const saved = (row.progress ?? {}) as Record<
         string,
-        { done?: boolean; tasks_done?: number } | undefined
+        PartProgress | undefined
     >;
     const progress = {
         ...saved,
@@ -76,10 +77,17 @@ export default defineEventHandler(async event => {
     return updated;
 });
 
+type PartProgress = {
+    done?: boolean;
+    tasks_done?: number;
+    correct?: number;
+    total?: number;
+};
+
 // Пройденный кусок остаётся пройденным, когда его проходят ещё раз.
 function writingProgress(
     parts: Json,
-    saved: { done?: boolean; tasks_done?: number } | undefined,
+    saved: PartProgress | undefined,
     tasksDone: number,
 ) {
     const part = (
@@ -87,5 +95,5 @@ function writingProgress(
     ).find(p => p.key === 'writing');
     const total = dailyWritingTasks(part).length;
     const done = Math.min(total, Math.max(tasksDone, saved?.tasks_done ?? 0));
-    return { done: !!saved?.done || done >= total, tasks_done: done };
+    return { ...saved, done: !!saved?.done || done >= total, tasks_done: done };
 }

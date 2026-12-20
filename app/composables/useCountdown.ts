@@ -51,6 +51,14 @@ export function useCountdown() {
         clear();
     }
 
+    // Вернуть в исходное состояние, как до start().
+    function reset() {
+        clear();
+        durationSec.value = 0;
+        startedAt.value = null;
+        stoppedAt.value = null;
+    }
+
     onScopeDispose(clear);
 
     const elapsedSec = computed(() =>
@@ -67,7 +75,7 @@ export function useCountdown() {
         () => startedAt.value !== null && stoppedAt.value === null,
     );
 
-    return { durationSec, elapsedSec, remainingSec, expired, running, start, extend, stop };
+    return { durationSec, elapsedSec, remainingSec, expired, running, start, extend, stop, reset };
 }
 
 // 425 → "7:05"

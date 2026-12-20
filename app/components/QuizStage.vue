@@ -45,12 +45,12 @@
         </div>
 
         <!-- Вопрос без материала: одна колонка по центру -->
-        <div v-else class="mx-auto" :class="isWords ? 'max-w-2xl' : 'max-w-xl'">
+        <div v-else class="mx-auto" :class="isWords || isSentence ? 'max-w-2xl' : 'max-w-xl'">
             <QuizQuestion />
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
-const { current, isWords } = storeToRefs(useQuizStore());
+const { current, isWords, isSentence } = storeToRefs(useQuizStore());
 </script>

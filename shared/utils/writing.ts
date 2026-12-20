@@ -285,15 +285,19 @@ export type WritingReview = {
 
 // Одно задание writing в дневной сессии (daily_sessions.parts).
 export type DailyWritingTask = {
-    // тип текста и id темы: встроенной или 'task-<id>' из tasks
+    // тип текста (или BUILD_SENTENCE_TYPE — реплики из частей, без темы)
     task?: string;
+    // реплики: id заданий из tasks
+    task_ids?: number[];
+    // id темы: встроенной или 'task-<id>' из tasks
     prompt_id?: string;
     // текст задания — запасной вариант, если тему удалили
     topic?: string;
     minutes?: number;
 };
 
-// Задания куска writing по порядку (у TOEFL — письмо, затем дискуссия).
+// Задания куска writing по порядку (у TOEFL — реплики из частей, письмо,
+// дискуссия).
 // Сессии, созданные до появления tasks, хранят одно задание прямо в куске.
 export function dailyWritingTasks(
     part: (DailyWritingTask & { tasks?: DailyWritingTask[] }) | null | undefined,

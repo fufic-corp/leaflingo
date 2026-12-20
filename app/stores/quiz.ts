@@ -1,9 +1,15 @@
 // Движок квиза: состояние прохождения + проверка/навигация/подсветка.
-// Поддерживает choice (single/multiple), fill_blank (ввод по пропускам) и
-// complete_words (пропущенные буквы в словах, балл за каждое слово).
+// Поддерживает choice (single/multiple), fill_blank (ввод по пропускам),
+// complete_words (пропущенные буквы в словах, балл за каждое слово) и
+// build_sentence (реплика из частей в правильном порядке).
 // Страница грузит данные и отдаёт сырые задания через start() — стор сам
 // разбирает content в нормализованный вид.
 
+import {
+    BUILD_SENTENCE_TYPE,
+    isReplyCorrect,
+    type BuildSentenceContent,
+} from '#shared/utils/build-sentence';
 import {
     COMPLETE_WORDS_TYPE,
     completeWordsTokens,
@@ -25,7 +31,7 @@ type RawContent = {
     options?: QuizOption[];
     text?: string;
     blanks?: QuizBlank[];
-} | null;
+} & Partial<BuildSentenceContent> | null;
 export type QuizRawTask = {
     id: number;
     task_text: string | null;
@@ -49,6 +55,7 @@ export type QuizItem = {
     material: QuizMaterial | null;
     options: QuizOption[];
     fill: { text: string; blanks: QuizBlank[] } | null;
+    sentence: BuildSentenceContent | null;
 };
 
 // Сколько баллов даёт вопрос: у complete_words — по одному за слово.
@@ -56,6 +63,18 @@ function maxPoints(item: QuizItem): number {
     return item.task.type === COMPLETE_WORDS_TYPE
         ? (item.fill?.blanks.length ?? 0)
         : 1;
+}
+
+// Части build_sentence вперемешку, но не в готовом верном порядке.
+function shuffleChunks(content: BuildSentenceContent): string[] {
+    const chunks = [...content.chunks, ...(content.extra ?? [])];
+    for (let i = chunks.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [chunks[i], chunks[j]] = [chunks[j]!, chunks[i]!];
+    }
+    if (isReplyCorrect(content, chunks.slice(0, content.chunks.length)))
+        chunks.push(chunks.shift()!);
+    return chunks;
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -76,6 +95,8 @@ export const useQuizStore = defineStore('quiz', () => {
     const index = ref(0);
     const selected = ref<number[]>([]); // choice: индексы выбранных вариантов
     const inputs = ref<string[]>([]); // fill_blank, complete_words: текст по каждому пропуску
+    const bank = ref<string[]>([]); // build_sentence: части вперемешку
+    const placed = ref<(number | null)[]>([]); // по местам: индекс части в bank
     const checked = ref(false);
     const finished = ref(false);
     const correctCount = ref(0); // набрано баллов, из totalPoints
@@ -89,6 +110,7 @@ export const useQuizStore = defineStore('quiz', () => {
     const isWords = computed(
         () => current.value?.task.type === COMPLETE_WORDS_TYPE,
     );
+    const isSentence = computed(() => !!current.value?.sentence);
     const totalPoints = computed(() =>
         items.value.reduce((sum, item) => sum + maxPoints(item), 0),
     );
@@ -133,6 +155,11 @@ export const useQuizStore = defineStore('quiz', () => {
             const blanks = current.value.fill?.blanks ?? [];
             return blanks.length > 0 && blanks.every((_, i) => isBlankCorrect(i));
         }
+        if (current.value.sentence)
+            return isReplyCorrect(
+                current.value.sentence,
+                placed.value.map(i => (i === null ? null : (bank.value[i] ?? null))),
+            );
         const correct = current.value.options
             .map((o, i) => (o.correct ? i : -1))
             .filter(i => i !== -1)
@@ -165,6 +192,7 @@ export const useQuizStore = defineStore('quiz', () => {
                 blanks.every((_, i) => (inputs.value[i] ?? '').trim() !== '')
             );
         }
+        if (isSentence.value) return placed.value.every(i => i !== null);
         return selected.value.length > 0;
     });
 
@@ -183,6 +211,10 @@ export const useQuizStore = defineStore('quiz', () => {
                 raw.task.type === COMPLETE_WORDS_TYPE
                     ? { text: c?.text ?? '', blanks: c?.blanks ?? [] }
                     : null,
+            sentence:
+                raw.task.type === BUILD_SENTENCE_TYPE && c?.text && c.chunks
+                    ? { ...c, text: c.text, chunks: c.chunks }
+                    : null,
         };
     }
 
@@ -190,6 +222,29 @@ export const useQuizStore = defineStore('quiz', () => {
         selected.value = [];
         const blanks = current.value?.fill?.blanks.length ?? 0;
         inputs.value = Array.from({ length: blanks }, () => '');
+        const sentence = current.value?.sentence;
+        bank.value = sentence ? shuffleChunks(sentence) : [];
+        placed.value = sentence ? sentence.chunks.map(() => null) : [];
+    }
+
+    // Часть — на место slot (по умолчанию первое свободное). Занятое место:
+    // части меняются местами, а если новая взята из общего ряда — прежняя
+    // возвращается туда.
+    function placeChunk(chunk: number, slot = placed.value.indexOf(null)) {
+        if (checked.value || slot < 0 || slot >= placed.value.length) return;
+        const from = placed.value.indexOf(chunk);
+        if (from !== -1) placed.value[from] = placed.value[slot] ?? null;
+        placed.value[slot] = chunk;
+    }
+
+    function removeChunk(chunk: number) {
+        const from = placed.value.indexOf(chunk);
+        if (!checked.value && from !== -1) placed.value[from] = null;
+    }
+
+    // Закончить раньше (вышло время): оставшиеся вопросы баллов не дают.
+    function finish() {
+        finished.value = true;
     }
 
     // Загрузить новый набор вопросов и сбросить прохождение.
@@ -204,7 +259,7 @@ export const useQuizStore = defineStore('quiz', () => {
     }
 
     function toggle(i: number) {
-        if (checked.value || isFill.value || isWords.value) return;
+        if (checked.value || isFill.value || isWords.value || isSentence.value) return;
         if (current.value?.task.type === 'multiple_choice') {
             const at = selected.value.indexOf(i);
             if (at === -1) selected.value.push(i);
@@ -259,6 +314,8 @@ export const useQuizStore = defineStore('quiz', () => {
         index,
         selected,
         inputs,
+        bank,
+        placed,
         checked,
         finished,
         correctCount,
@@ -266,6 +323,7 @@ export const useQuizStore = defineStore('quiz', () => {
         isLast,
         isFill,
         isWords,
+        isSentence,
         totalPoints,
         currentPoints,
         currentWords,
@@ -274,6 +332,9 @@ export const useQuizStore = defineStore('quiz', () => {
         currentParts,
         start,
         toggle,
+        placeChunk,
+        removeChunk,
+        finish,
         primaryAction,
         isBlankCorrect,
     };

@@ -4,6 +4,12 @@
 // не пересобирается при обновлении страницы.
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import {
+    BUILD_SENTENCE_MINUTES,
+    BUILD_SENTENCE_SIZE,
+    BUILD_SENTENCE_TYPE,
+    hasBuildSentence,
+} from '#shared/utils/build-sentence';
 import { COMPLETE_WORDS_TYPE, hasCompleteWords } from '#shared/utils/complete-words';
 import { EXAMS } from '#shared/utils/exams';
 import {
@@ -27,7 +33,7 @@ const VALID_EXAMS: readonly string[] = EXAMS;
 // Оценки в секундах: на вопрос по его типу + на знакомство с материалом
 // блока. Посчитанные минуты сохраняются в кусках и питают трек на фронте.
 // Writing идёт сверх бюджета квизов: его время — как в реальном экзамене
-// (shared/utils/writing.ts), поэтому сессия IELTS/TestDaF длиннее TOEFL.
+// (shared/utils/writing.ts, build-sentence.ts).
 // Reading у TOEFL тоже не по бюджету: buildToeflReading.
 const QUIZ_BUDGET_SEC = 30 * 60;
 
@@ -244,40 +250,60 @@ export default defineEventHandler(async event => {
 // Writing дня: по одному заданию каждого типа текста экзамена, как в реальном
 // тесте (у TOEFL — письмо, затем дискуссия), со случайной темой. Темы IELTS и
 // TOEFL — только из tasks (type = 'writing', id 'task-<id>'), у TestDaF — ещё
-// встроенные. Сначала лёгкий индекс (id и тип), потом только выбранные темы.
-// Тип без тем пропускаем; тем нет совсем или не загрузились — день без writing.
+// встроенные. Перед текстами у TOEFL — случайные реплики из частей.
+// Сначала лёгкий индекс (id и тип), потом только выбранные темы.
+// Тип без заданий пропускаем; нет ничего или не загрузилось — день без writing.
 async function pickWriting(
     client: UserClient,
     exam: string,
 ): Promise<SessionPart | null> {
     const PAGE = 1000; // max_rows PostgREST по умолчанию
-    const rows: { id: number; task: string | null }[] = [];
+    const types = hasBuildSentence(exam)
+        ? [WRITING_TASK_TYPE, BUILD_SENTENCE_TYPE]
+        : [WRITING_TASK_TYPE];
+    const rows: { id: number; type: string; task: string | null }[] = [];
     for (let from = 0; ; from += PAGE) {
         const { data, error } = await client
             .from('tasks')
-            .select('id, task:content->>task')
+            .select('id, type, task:content->>task')
             .eq('exam', exam)
-            .eq('type', WRITING_TASK_TYPE)
+            .in('type', types)
             .order('id')
             .range(from, from + PAGE - 1);
         if (error) {
-            console.error('writing topics load failed:', error.message);
+            console.error('writing tasks load failed:', error.message);
             break;
         }
         rows.push(...data);
         if (data.length < PAGE) break;
     }
 
-    const index = writingTopicIndex(exam, rows);
+    const index = writingTopicIndex(
+        exam,
+        rows.filter(r => r.type === WRITING_TASK_TYPE),
+    );
     const picked = await Promise.all(
         writingTypes(exam).map(type => pickWritingTask(client, exam, index, type)),
     );
-    const tasks = picked.filter(t => t !== null);
+    const tasks = [
+        pickSentences(rows.filter(r => r.type === BUILD_SENTENCE_TYPE)),
+        ...picked,
+    ].filter(t => t !== null);
     if (!tasks.length) return null;
     return {
         key: 'writing',
         tasks,
         minutes: tasks.reduce((sum, t) => sum + t.minutes, 0),
+    };
+}
+
+// Случайные реплики из частей; null — в базе их нет.
+function pickSentences(rows: { id: number }[]) {
+    if (!rows.length) return null;
+    return {
+        task: BUILD_SENTENCE_TYPE,
+        task_ids: shuffle(rows.map(r => r.id)).slice(0, BUILD_SENTENCE_SIZE),
+        minutes: BUILD_SENTENCE_MINUTES,
     };
 }
 

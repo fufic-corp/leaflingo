@@ -1,7 +1,8 @@
 <template>
     <div ref="page" class="flex min-h-full w-full flex-col">
-        <!-- Top bar: exit + progress -->
-        <div class="mx-auto flex w-full max-w-5xl items-center gap-4">
+        <!-- Top bar: exit + progress. lg:pr — справа переключатель экзамена
+             (layouts/default.vue), он поверх страницы -->
+        <div class="mx-auto flex w-full max-w-5xl items-center gap-4 lg:pr-32">
             <NuxtLink
                 to="/practice"
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
@@ -13,6 +14,7 @@
                 <span
                     v-if="isDaily"
                     class="shrink-0 text-sm font-semibold text-neutral-400"
+                    :class="{ 'max-sm:hidden': isSentences }"
                 >
                     {{ currentLabel }}
                 </span>
@@ -28,6 +30,20 @@
                 </div>
                 <span class="shrink-0 text-sm font-semibold text-neutral-400">
                     {{ index + 1 }}/{{ items.length }}
+                </span>
+                <span
+                    v-if="countdown.durationSec.value"
+                    class="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums transition-colors"
+                    :class="
+                        countdown.remainingSec.value <= 60
+                            ? 'bg-red-50 text-red-600'
+                            : 'bg-emerald-50 text-emerald-700'
+                    "
+                    role="timer"
+                    :aria-label="`Time left ${timerLabel}`"
+                >
+                    <Icon name="tabler:clock-hour-3" :size="16" />
+                    {{ timerLabel }}
                 </span>
             </template>
             <span v-else class="text-sm font-semibold text-neutral-400">
@@ -95,9 +111,9 @@
                 :label="currentLabel"
                 v-model:untimed="untimed"
                 :minutes="writingMinutes"
-                @start="timedStarted = true"
+                @start="startTimed"
             />
-            <template v-else-if="currentKey === 'writing'">
+            <template v-else-if="currentKey === 'writing' && !isSentences">
                 <!-- key: следующее задание — с чистым текстом и таймером -->
                 <WritingTask
                     :key="writingStep"
@@ -106,7 +122,7 @@
                     :topic="dailyWriting?.topic"
                     :untimed="untimed"
                     class="mx-auto w-full max-w-2xl py-8"
-                    @done="onWritingDone"
+                    @done="onWritingDone()"
                 />
                 <div v-if="writingDone" class="mx-auto pb-10">
                     <button
@@ -123,14 +139,22 @@
                 </div>
             </template>
 
-            <!-- Квиз-кусок -->
+            <!-- Квиз-кусок или реплики из частей внутри writing -->
             <template v-else>
                 <div
                     v-if="finished"
                     class="flex flex-1 flex-col items-center justify-center gap-8"
                 >
                     <Result :total="totalPoints" :correct="correctCount" />
-                    <button class="btn px-6 py-3" @click="advance">
+                    <button
+                        v-if="isSentences && nextWriting"
+                        class="btn px-6 py-3"
+                        @click="nextWritingTask"
+                    >
+                        Next task: {{ nextWriting.label }}
+                        <Icon name="tabler:arrow-right" :size="16" />
+                    </button>
+                    <button v-else class="btn px-6 py-3" @click="advance">
                         {{
                             isLastPart
                                 ? 'Finish session'
@@ -138,11 +162,13 @@
                         }}
                     </button>
                 </div>
+                <QuizTimeUp v-else-if="timeUp" @continue="keepGoing" />
                 <QuizStage v-else />
             </template>
         </template>
 
-        <!-- Свободная тренировка: reading / listening / complete-words / words -->
+        <!-- Свободная тренировка: reading / listening / complete-words /
+             build-sentence / words -->
         <template v-else>
             <div
                 v-if="loading"
@@ -181,24 +207,41 @@
                 </NuxtLink>
             </div>
 
+            <TaskStartGate
+                v-else-if="showStartGate"
+                v-model:untimed="untimed"
+                :label="currentLabel"
+                :minutes="BUILD_SENTENCE_MINUTES"
+                @start="startTimed"
+            />
+
+            <QuizTimeUp v-else-if="timeUp" @continue="keepGoing" />
+
             <QuizStage v-else />
         </template>
     </div>
 </template>
 
 <script setup lang="ts">
+import {
+    BUILD_SENTENCE_MINUTES,
+    BUILD_SENTENCE_SIZE,
+    BUILD_SENTENCE_TYPE,
+} from '#shared/utils/build-sentence';
 import { COMPLETE_WORDS_TYPE } from '#shared/utils/complete-words';
 import {
     dailyWritingTasks,
     findWritingType,
     writingTypes,
+    type DailyWritingTask,
 } from '#shared/utils/writing';
 import type { Database } from '~/types/database.types';
 import type { QuizRawItem } from '~/stores/quiz';
 
 // Единая страница прохождения: /session/reading и /session/listening —
 // свободная тренировка на случайных заданиях, /session/complete-words —
-// тексты с пропущенными буквами (TOEFL), /session/writing — эссе,
+// тексты с пропущенными буквами (TOEFL), /session/build-sentence — реплики из
+// частей (TOEFL, с таймером), /session/writing — эссе,
 // /session/words — тест на 10 слов (SM-2 повторение, ?topic= — тема),
 // /session/daily — плеер дневной сессии: идёт по кускам сохранённого на
 // день плана (весь план или один кусок через ?part=), отмечая прогресс.
@@ -210,6 +253,7 @@ const PART_LABELS: Record<string, string> = {
     writing: 'Writing',
     words: 'Words',
     'complete-words': 'Complete the words',
+    'build-sentence': 'Build a sentence',
 };
 type PartKey =
     | 'daily'
@@ -217,7 +261,8 @@ type PartKey =
     | 'listening'
     | 'writing'
     | 'words'
-    | 'complete-words';
+    | 'complete-words'
+    | 'build-sentence';
 
 definePageMeta({
     validate: route =>
@@ -228,6 +273,7 @@ definePageMeta({
             'writing',
             'words',
             'complete-words',
+            'build-sentence',
         ].includes(route.params.part as string),
 });
 
@@ -283,7 +329,7 @@ const nextLabel = computed(() => {
     return key ? PART_LABELS[key] : '';
 });
 // Writing дня — одна секция из одного или нескольких заданий подряд (у TOEFL
-// письмо, затем дискуссия). writingStep — номер текущего.
+// реплики из частей, письмо, дискуссия). writingStep — номер текущего.
 const writingTasks = computed(() =>
     dailyWritingTasks(sessionStore.parts.find(p => p.key === 'writing')),
 );
@@ -291,12 +337,29 @@ const writingStep = ref(0);
 const dailyWriting = computed(() => writingTasks.value[writingStep.value]);
 const nextWriting = computed(() => {
     const next = writingTasks.value[writingStep.value + 1];
-    return next ? findWritingType(examStore.exam, next.task) : null;
+    return next ? writingTaskInfo(next) : null;
 });
+function writingTaskInfo(t: DailyWritingTask) {
+    return t.task === BUILD_SENTENCE_TYPE
+        ? {
+              label: PART_LABELS['build-sentence'],
+              minutes: BUILD_SENTENCE_MINUTES,
+          }
+        : findWritingType(examStore.exam, t.task);
+}
+
+// Сейчас — реплики из частей: своя тренировка или первое задание writing дня.
+// Это квиз, а не текст.
+const isSentences = computed(() =>
+    isDaily.value
+        ? currentKey.value === 'writing' &&
+          dailyWriting.value?.task === BUILD_SENTENCE_TYPE
+        : part.value === 'build-sentence',
+);
 
 // Части с таймером: сначала экран «Do you want to start?», само задание
 // (и его таймер — WritingTask запускает его при монтировании) — после Start.
-const TIMED_PARTS = ['writing', 'speaking'];
+const TIMED_PARTS = ['writing', 'speaking', 'build-sentence'];
 const timedStarted = ref(false);
 // «Without a timer» на этом экране. useState — выбор сохраняется, пока
 // студент переходит между заданиями; после перезагрузки таймер снова включён.
@@ -306,23 +369,44 @@ const showStartGate = computed(() => {
     return !!key && TIMED_PARTS.includes(key) && !timedStarted.value;
 });
 
-// Лимит для стартового экрана: в дневной сессии — на все оставшиеся задания.
+// Таймер реплик — один на все предложения (у текстов writing свой, внутри
+// WritingTask). На нуле стоит; после «Keep going» считает время сверх лимита.
+const countdown = useCountdown();
+const overtime = ref(false);
+const timeUp = computed(() => countdown.expired.value && !overtime.value);
+const timerLabel = computed(() => {
+    const left = countdown.remainingSec.value;
+    return `${left < 0 ? '+' : ''}${formatClock(left)}`;
+});
+function startTimed() {
+    timedStarted.value = true;
+    if (isSentences.value && !untimed.value)
+        countdown.start(BUILD_SENTENCE_MINUTES);
+}
+function resetTimed() {
+    timedStarted.value = false;
+    overtime.value = false;
+    countdown.reset();
+}
+function keepGoing() {
+    overtime.value = true;
+    countdown.extend();
+}
+
+// Лимит для стартового экрана writing: в дневной сессии — на все оставшиеся задания.
 // В свободной тренировке тип выбирается уже внутри задания, поэтому время
 // известно, только если тип один.
 const writingMinutes = computed(() => {
     if (isDaily.value)
         return writingTasks.value
             .slice(writingStep.value)
-            .reduce(
-                (sum, t) => sum + findWritingType(examStore.exam, t.task).minutes,
-                0,
-            );
+            .reduce((sum, t) => sum + writingTaskInfo(t).minutes, 0);
     const types = writingTypes(examStore.exam);
     return types.length === 1 ? types[0]!.minutes : undefined;
 });
 
 const currentLabel = computed(() => {
-    if (!isDaily.value) return PART_LABELS[part.value];
+    if (!isDaily.value) return PART_LABELS[part.value] ?? '';
     if (sessionComplete.value || !currentKey.value) return 'Daily session';
     if (currentKey.value === 'writing' && timedStarted.value && writingTasks.value.length > 1)
         return `Writing · Task ${writingStep.value + 1} of ${writingTasks.value.length}`;
@@ -330,10 +414,13 @@ const currentLabel = computed(() => {
 });
 
 const showBar = computed(() => {
-    if (part.value === 'writing') return false;
+    if (part.value === 'writing' || showStartGate.value) return false;
     if (loading.value || finished.value || !items.value.length) return false;
     if (isDaily.value)
-        return !sessionComplete.value && currentKey.value !== 'writing';
+        return (
+            !sessionComplete.value &&
+            (currentKey.value !== 'writing' || isSentences.value)
+        );
     return true;
 });
 
@@ -355,22 +442,17 @@ watch([part, () => examStore.exam], load);
 
 // Квиз-кусок сессии завершён — фиксируем результат на сервере.
 watch(finished, val => {
-    if (
-        val &&
-        isDaily.value &&
-        currentKey.value &&
-        currentKey.value !== 'writing' &&
-        !sessionComplete.value
-    ) {
-        void sessionStore.completePart(currentKey.value, {
-            correct: correctCount.value,
-            total: totalPoints.value,
-        });
-    }
+    if (!val) return;
+    countdown.stop();
+    if (!isDaily.value || !currentKey.value || sessionComplete.value) return;
+    const result = { correct: correctCount.value, total: totalPoints.value };
+    if (isSentences.value) onWritingDone(result);
+    else if (currentKey.value !== 'writing')
+        void sessionStore.completePart(currentKey.value, result);
 });
 
 async function load() {
-    timedStarted.value = false;
+    resetTimed();
     // Индекс тем writing — заранее, пока виден экран старта: WritingTask
     // дождётся этого же запроса.
     if (part.value === 'writing') {
@@ -388,7 +470,9 @@ async function load() {
     quiz.start(
         part.value === 'complete-words'
             ? await loadCompleteWords()
-            : await loadBySkill(part.value as 'reading' | 'listening'),
+            : part.value === 'build-sentence'
+              ? await loadSentences()
+              : await loadBySkill(part.value as 'reading' | 'listening'),
     );
     loading.value = false;
 }
@@ -427,7 +511,7 @@ async function initDaily() {
 
 async function loadCurrentPart() {
     writingDone.value = false;
-    timedStarted.value = false;
+    resetTimed();
     const key = currentKey.value;
     if (key === 'writing') {
         // Продолжаем с первого непроверенного задания; пройденный кусок —
@@ -435,18 +519,21 @@ async function loadCurrentPart() {
         const saved = sessionStore.progress.writing;
         const step = saved?.done ? 0 : (saved?.tasks_done ?? 0);
         writingStep.value = Math.min(step, writingTasks.value.length - 1);
-        return;
+        if (!isSentences.value) return;
     }
     if (!key) return;
 
     loading.value = true;
-    const ids =
-        sessionStore.parts.find(p => p.key === key)?.task_ids ?? [];
-    quiz.start(await loadTasksByIds(ids));
+    const ids = isSentences.value
+        ? dailyWriting.value?.task_ids
+        : sessionStore.parts.find(p => p.key === key)?.task_ids;
+    quiz.start(await loadTasksByIds(ids ?? []));
     loading.value = false;
 
-    // Задания куска могли удалить после генерации — пропускаем его.
-    if (!items.value.length) await advance();
+    // Задания могли удалить после генерации — пропускаем.
+    if (items.value.length) return;
+    if (isSentences.value && nextWriting.value) writingStep.value++;
+    else await advance();
 }
 
 async function advance() {
@@ -458,10 +545,12 @@ async function advance() {
     await loadCurrentPart();
 }
 
-function onWritingDone() {
+// result — баллы за реплики; у текстов его нет.
+function onWritingDone(result: { correct?: number; total?: number } = {}) {
     if (writingDone.value) return; // повторная проверка того же текста
     writingDone.value = true;
     void sessionStore.completePart('writing', {
+        ...result,
         tasks_done: writingStep.value + 1,
     });
 }
@@ -562,6 +651,18 @@ async function loadCompleteWords(): Promise<QuizRawItem[]> {
     return shuffle(tasks)
         .slice(0, COMPLETE_WORDS_SIZE)
         .map(task => ({ task, material: null }));
+}
+
+// Случайные реплики: сначала только id, потом выбранные задания.
+async function loadSentences(): Promise<QuizRawItem[]> {
+    const { data } = await supabase
+        .from('tasks')
+        .select('id')
+        .eq('exam', examStore.exam)
+        .eq('type', BUILD_SENTENCE_TYPE);
+    return loadTasksByIds(
+        shuffle((data ?? []).map(t => t.id)).slice(0, BUILD_SENTENCE_SIZE),
+    );
 }
 
 // Свободная тренировка по скиллу, без текстов с пропущенными буквами — у них

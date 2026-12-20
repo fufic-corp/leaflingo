@@ -11,6 +11,10 @@
                 {{ current.task.task_text }}
             </p>
         </div>
+        <p v-else-if="isSentence" class="text-sm text-neutral-500">
+            Put the parts in the right order to complete the reply. Tap a part
+            or drag it into place. Sometimes one part is not needed.
+        </p>
         <div v-else>
             <p class="text-xl font-semibold leading-snug text-neutral-900">
                 {{ current.task.task_text }}
@@ -29,6 +33,9 @@
 
         <!-- пропущенные буквы; key — следующий текст с новым фокусом -->
         <CompleteWords v-if="isWords" :key="current.task.id" />
+
+        <!-- реплика из частей -->
+        <BuildSentence v-else-if="isSentence" :key="current.task.id" />
 
         <!-- choice (single / multiple) -->
         <div v-else-if="!isFill" class="-mx-4 flex flex-col gap-1">
@@ -112,6 +119,7 @@ const {
     checked,
     isFill,
     isWords,
+    isSentence,
     currentPoints,
     isAnswerCorrect,
     canAct,

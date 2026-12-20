@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { NuxtLink } from '#components';
+import { hasBuildSentence } from '#shared/utils/build-sentence';
 import { hasCompleteWords } from '#shared/utils/complete-words';
 
 const examStore = useExamStore();
@@ -253,7 +254,8 @@ function trackSub(p: TrackPart) {
 }
 
 // Скиллы, доступные для свободной тренировки вне дневной сессии.
-// Reading у TOEFL — две плитки: тексты с вопросами и пропущенные буквы.
+// У TOEFL по две плитки: Reading — тексты с вопросами и пропущенные буквы,
+// Writing — тексты и реплики из частей.
 const freeSkills = computed(() =>
     PARTS_CONFIG.filter(
         cfg => !cfg.soon && sessionStore.parts.some(p => p.key === cfg.key),
@@ -265,6 +267,17 @@ const freeSkills = computed(() =>
             tile: cfg.tile,
             to: `/session/${cfg.key}`,
         };
+        if (cfg.key === 'writing' && hasBuildSentence(examStore.exam))
+            return [
+                skill,
+                {
+                    ...skill,
+                    key: 'build-sentence',
+                    label: 'Build a sentence',
+                    icon: 'tabler:puzzle',
+                    to: '/session/build-sentence',
+                },
+            ];
         if (cfg.key !== 'reading' || !hasCompleteWords(examStore.exam))
             return [skill];
         return [
