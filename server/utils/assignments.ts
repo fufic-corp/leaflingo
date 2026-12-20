@@ -7,7 +7,7 @@ import { serverSupabaseServiceRole } from '#supabase/server';
 import type { H3Event } from 'h3';
 import type { Database, Json } from '../../app/types/database.types';
 import { isExam, type ExamValue } from '#shared/utils/exams';
-import type { TaskResult } from '#shared/utils/homework';
+import { attemptPoints, type TaskResult } from '#shared/utils/homework';
 import {
     WRITING_TASK_TYPE,
     writingPromptFromTask,
@@ -22,13 +22,15 @@ export type AttemptRow = {
     user_id: string;
     task_id: number;
     correct: boolean | null; // null — writing: текст с разбором, не верно/неверно
+    score: number | null; // баллы — только у complete_words
+    max_score: number | null;
     answered_at: string;
 };
 export type StudentProgress = {
     total: number;
     done: number;
-    graded: number; // из done: с ответом верно/неверно, процент — от них
-    correct: number;
+    graded: number; // сколько баллов можно было набрать в done, процент — от них
+    correct: number; // сколько набрано (attemptPoints)
     last_activity: string | null;
 };
 
@@ -67,8 +69,9 @@ export function progressByAssignment(
             last_activity: null,
         };
         p.done++;
-        if (a.correct !== null) p.graded++;
-        if (a.correct) p.correct++;
+        const points = attemptPoints(a);
+        p.graded += points.max;
+        p.correct += points.score;
         if (!p.last_activity || p.last_activity < a.answered_at)
             p.last_activity = a.answered_at;
         byUser.set(a.user_id, p);
@@ -100,7 +103,7 @@ export async function loadProgressData(
 
     let attemptsQuery = client
         .from('task_attempts')
-        .select('assignment_id, user_id, task_id, correct, answered_at')
+        .select('assignment_id, user_id, task_id, correct, score, max_score, answered_at')
         .in('assignment_id', assignmentIds);
     if (userId) attemptsQuery = attemptsQuery.eq('user_id', userId);
 
@@ -126,7 +129,7 @@ export async function loadTaskResults(
 ): Promise<Record<number, TaskResult>> {
     const { data, error } = await client
         .from('task_attempts')
-        .select('task_id, correct, answered_at, answer, review')
+        .select('task_id, correct, score, max_score, answered_at, answer, review')
         .eq('assignment_id', assignmentId)
         .eq('user_id', studentId)
         .order('answered_at', { ascending: false });
@@ -138,6 +141,7 @@ export async function loadTaskResults(
         const r = (results[a.task_id] ??= {
             attempts: 0,
             last_correct: a.correct,
+            last_points: attemptPoints(a),
             last_at: a.answered_at,
             submissions: [],
         });

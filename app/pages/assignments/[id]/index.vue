@@ -129,8 +129,8 @@ type StudentRow = {
     avatar_url: string | null;
     tasks_total: number;
     tasks_done: number;
-    tasks_graded: number; // сделанные с ответом верно/неверно (не writing)
-    tasks_correct: number;
+    tasks_graded: number; // баллов можно было набрать в сделанных (writing — 0)
+    tasks_correct: number; // баллов набрано
     last_activity: string | null;
 };
 type AssignmentData = {
@@ -171,10 +171,13 @@ const myTasks = computed<TaskRow[]>(() =>
     (data.value?.tasks ?? []).map(t => ({ ...t, result: data.value?.results[t.id] ?? null })),
 );
 const myDone = computed(() => myTasks.value.filter(t => t.result).length);
-const myGraded = computed(
-    () => myTasks.value.filter(t => t.result && t.result.last_correct !== null).length,
+// В баллах: текст с пропущенными буквами даёт по баллу за слово.
+const myGraded = computed(() =>
+    myTasks.value.reduce((sum, t) => sum + (t.result?.last_points.max ?? 0), 0),
 );
-const myCorrect = computed(() => myTasks.value.filter(t => t.result?.last_correct).length);
+const myCorrect = computed(() =>
+    myTasks.value.reduce((sum, t) => sum + (t.result?.last_points.score ?? 0), 0),
+);
 const myFinished = computed(() => !!data.value?.tasks.length && myDone.value >= data.value.tasks.length);
 
 // --- викладач: разбор по ученику ---

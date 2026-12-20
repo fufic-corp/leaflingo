@@ -129,7 +129,7 @@
                     v-if="finished"
                     class="flex flex-1 flex-col items-center justify-center gap-8"
                 >
-                    <Result :total="items.length" :correct="correctCount" />
+                    <Result :total="totalPoints" :correct="correctCount" />
                     <button class="btn px-6 py-3" @click="advance">
                         {{
                             isLastPart
@@ -142,7 +142,7 @@
             </template>
         </template>
 
-        <!-- Свободная тренировка: reading / listening / words -->
+        <!-- Свободная тренировка: reading / listening / complete-words / words -->
         <template v-else>
             <div
                 v-if="loading"
@@ -175,7 +175,7 @@
                 v-else-if="finished"
                 class="flex flex-1 flex-col items-center justify-center gap-8"
             >
-                <Result :total="items.length" :correct="correctCount" />
+                <Result :total="totalPoints" :correct="correctCount" />
                 <NuxtLink to="/practice" class="btn px-6 py-3">
                     Back to practice
                 </NuxtLink>
@@ -187,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import { COMPLETE_WORDS_TYPE } from '#shared/utils/complete-words';
 import {
     dailyWritingTasks,
     findWritingType,
@@ -196,7 +197,8 @@ import type { Database } from '~/types/database.types';
 import type { QuizRawItem } from '~/stores/quiz';
 
 // Единая страница прохождения: /session/reading и /session/listening —
-// свободная тренировка на случайных заданиях, /session/writing — эссе,
+// свободная тренировка на случайных заданиях, /session/complete-words —
+// тексты с пропущенными буквами (TOEFL), /session/writing — эссе,
 // /session/words — тест на 10 слов (SM-2 повторение, ?topic= — тема),
 // /session/daily — плеер дневной сессии: идёт по кускам сохранённого на
 // день плана (весь план или один кусок через ?part=), отмечая прогресс.
@@ -207,17 +209,30 @@ const PART_LABELS: Record<string, string> = {
     listening: 'Listening',
     writing: 'Writing',
     words: 'Words',
+    'complete-words': 'Complete the words',
 };
-type PartKey = 'daily' | 'reading' | 'listening' | 'writing' | 'words';
+type PartKey =
+    | 'daily'
+    | 'reading'
+    | 'listening'
+    | 'writing'
+    | 'words'
+    | 'complete-words';
 
 definePageMeta({
     validate: route =>
-        ['daily', 'reading', 'listening', 'writing', 'words'].includes(
-            route.params.part as string,
-        ),
+        [
+            'daily',
+            'reading',
+            'listening',
+            'writing',
+            'words',
+            'complete-words',
+        ].includes(route.params.part as string),
 });
 
 const QUIZ_SIZE = 20;
+const COMPLETE_WORDS_SIZE = 2; // текстов за раз: по 10 слов — те же 20 баллов
 
 const route = useRoute();
 const supabase = useSupabaseClient<Database>();
@@ -248,7 +263,7 @@ type TaskRow = {
 type Block = { material: Material | null; tasks: TaskRow[] };
 
 const quiz = useQuizStore();
-const { items, index, finished, correctCount } = storeToRefs(quiz);
+const { items, index, finished, correctCount, totalPoints } = storeToRefs(quiz);
 
 const loading = ref(true);
 const page = useTemplateRef<HTMLElement>('page');
@@ -349,7 +364,7 @@ watch(finished, val => {
     ) {
         void sessionStore.completePart(currentKey.value, {
             correct: correctCount.value,
-            total: items.value.length,
+            total: totalPoints.value,
         });
     }
 });
@@ -370,7 +385,11 @@ async function load() {
         loading.value = false;
         return;
     }
-    quiz.start(await loadBySkill(part.value as 'reading' | 'listening'));
+    quiz.start(
+        part.value === 'complete-words'
+            ? await loadCompleteWords()
+            : await loadBySkill(part.value as 'reading' | 'listening'),
+    );
     loading.value = false;
 }
 
@@ -532,7 +551,21 @@ function flatten(blocks: Block[]): QuizRawItem[] {
     );
 }
 
-// Свободная тренировка по скиллу: вопросы с материалом идут блоками
+// Случайные тексты с пропущенными буквами.
+async function loadCompleteWords(): Promise<QuizRawItem[]> {
+    const { data } = await supabase
+        .from('tasks')
+        .select('id, task_text, type, material_id, content')
+        .eq('exam', examStore.exam)
+        .eq('type', COMPLETE_WORDS_TYPE);
+    const tasks = (data ?? []) as unknown as TaskRow[];
+    return shuffle(tasks)
+        .slice(0, COMPLETE_WORDS_SIZE)
+        .map(task => ({ task, material: null }));
+}
+
+// Свободная тренировка по скиллу, без текстов с пропущенными буквами — у них
+// своя тренировка. Вопросы с материалом идут блоками
 // (материал + все его вопросы подряд), одиночки — как отдельные блоки.
 async function loadBySkill(
     skill: 'reading' | 'listening',
@@ -543,7 +576,9 @@ async function loadBySkill(
             'id, task_text, type, material_id, content, materials(id, kind, title, body, file_url)',
         )
         .eq('exam', examStore.exam)
-        .eq('skill', skill);
+        .eq('skill', skill)
+        .neq('type', COMPLETE_WORDS_TYPE)
+        .order('id');
     const tasks = (data ?? []) as unknown as TaskRow[];
 
     const blocksByMaterial = new Map<number, Block>();

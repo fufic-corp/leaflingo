@@ -116,7 +116,7 @@
                 <NuxtLink
                     v-for="skill in freeSkills"
                     :key="skill.key"
-                    :to="`/session/${skill.key}`"
+                    :to="skill.to"
                     class="group flex flex-col items-start gap-3 rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5"
                     :class="skill.tile"
                 >
@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { NuxtLink } from '#components';
+import { hasCompleteWords } from '#shared/utils/complete-words';
 
 const examStore = useExamStore();
 const sessionStore = useSessionStore();
@@ -252,10 +253,31 @@ function trackSub(p: TrackPart) {
 }
 
 // Скиллы, доступные для свободной тренировки вне дневной сессии.
+// Reading у TOEFL — две плитки: тексты с вопросами и пропущенные буквы.
 const freeSkills = computed(() =>
     PARTS_CONFIG.filter(
         cfg => !cfg.soon && sessionStore.parts.some(p => p.key === cfg.key),
-    ),
+    ).flatMap(cfg => {
+        const skill = {
+            key: cfg.key,
+            label: cfg.label,
+            icon: cfg.icon,
+            tile: cfg.tile,
+            to: `/session/${cfg.key}`,
+        };
+        if (cfg.key !== 'reading' || !hasCompleteWords(examStore.exam))
+            return [skill];
+        return [
+            { ...skill, label: 'Reading passages' },
+            {
+                ...skill,
+                key: 'complete-words',
+                label: 'Complete the words',
+                icon: 'tabler:forms',
+                to: '/session/complete-words',
+            },
+        ];
+    }),
 );
 
 const remainingMinutes = computed(() =>

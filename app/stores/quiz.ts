@@ -1,7 +1,14 @@
 // Движок квиза: состояние прохождения + проверка/навигация/подсветка.
-// Поддерживает choice (single/multiple) и fill_blank (ввод по пропускам).
+// Поддерживает choice (single/multiple), fill_blank (ввод по пропускам) и
+// complete_words (пропущенные буквы в словах, балл за каждое слово).
 // Страница грузит данные и отдаёт сырые задания через start() — стор сам
 // разбирает content в нормализованный вид.
+
+import {
+    COMPLETE_WORDS_TYPE,
+    completeWordsTokens,
+} from '#shared/utils/complete-words';
+import type { AttemptPoints } from '#shared/utils/homework';
 
 export type QuizOption = { text: string | null; correct: boolean };
 export type QuizBlank = { accept: string[] };
@@ -29,7 +36,12 @@ export type QuizRawItem = { task: QuizRawTask; material: QuizMaterial | null };
 
 // Куда писать результат ответа. По умолчанию — task_attempts; другие
 // режимы (например, слова) передают свой обработчик в start().
-export type QuizRecorder = (id: number, correct: boolean) => void | Promise<void>;
+// points — только у заданий, где баллов больше одного (complete_words).
+export type QuizRecorder = (
+    id: number,
+    correct: boolean,
+    points?: AttemptPoints,
+) => void | Promise<void>;
 
 // нормализованный вопрос, с которым работает движок
 export type QuizItem = {
@@ -39,16 +51,34 @@ export type QuizItem = {
     fill: { text: string; blanks: QuizBlank[] } | null;
 };
 
+// Сколько баллов даёт вопрос: у complete_words — по одному за слово.
+function maxPoints(item: QuizItem): number {
+    return item.task.type === COMPLETE_WORDS_TYPE
+        ? (item.fill?.blanks.length ?? 0)
+        : 1;
+}
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+// Тело запроса с попыткой: /api/attempts и /api/assignments/:id/attempts.
+export function attemptBody(
+    task_id: number,
+    correct: boolean,
+    points?: AttemptPoints,
+) {
+    return points
+        ? { task_id, score: points.score, max_score: points.max }
+        : { task_id, correct };
+}
 
 export const useQuizStore = defineStore('quiz', () => {
     const items = ref<QuizItem[]>([]);
     const index = ref(0);
     const selected = ref<number[]>([]); // choice: индексы выбранных вариантов
-    const inputs = ref<string[]>([]); // fill_blank: текст по каждому пропуску
+    const inputs = ref<string[]>([]); // fill_blank, complete_words: текст по каждому пропуску
     const checked = ref(false);
     const finished = ref(false);
-    const correctCount = ref(0);
+    const correctCount = ref(0); // набрано баллов, из totalPoints
     let recorder: QuizRecorder | null = null;
 
     const current = computed<QuizItem | null>(
@@ -56,6 +86,17 @@ export const useQuizStore = defineStore('quiz', () => {
     );
     const isLast = computed(() => index.value >= items.value.length - 1);
     const isFill = computed(() => current.value?.task.type === 'fill_blank');
+    const isWords = computed(
+        () => current.value?.task.type === COMPLETE_WORDS_TYPE,
+    );
+    const totalPoints = computed(() =>
+        items.value.reduce((sum, item) => sum + maxPoints(item), 0),
+    );
+    const currentWords = computed(() =>
+        isWords.value && current.value?.fill
+            ? completeWordsTokens(current.value.fill)
+            : [],
+    );
 
     // "...{1}...{2}..." -> части для рендера (blank: -1 = обычный текст).
     // blank = порядковый номер пропуска (rank), а не само число в {} —
@@ -88,7 +129,7 @@ export const useQuizStore = defineStore('quiz', () => {
 
     const isAnswerCorrect = computed(() => {
         if (!current.value) return false;
-        if (isFill.value) {
+        if (isFill.value || isWords.value) {
             const blanks = current.value.fill?.blanks ?? [];
             return blanks.length > 0 && blanks.every((_, i) => isBlankCorrect(i));
         }
@@ -104,8 +145,19 @@ export const useQuizStore = defineStore('quiz', () => {
         );
     });
 
+    const currentPoints = computed<AttemptPoints>(() => {
+        if (!current.value) return { score: 0, max: 0 };
+        const score = isWords.value
+            ? (current.value.fill?.blanks ?? []).filter((_, i) => isBlankCorrect(i))
+                  .length
+            : Number(isAnswerCorrect.value);
+        return { score, max: maxPoints(current.value) };
+    });
+
     const canAct = computed(() => {
         if (checked.value) return true;
+        // Слово, которое не угадать, можно оставить пустым.
+        if (isWords.value) return inputs.value.some(v => v.trim() !== '');
         if (isFill.value) {
             const blanks = current.value?.fill?.blanks ?? [];
             return (
@@ -127,7 +179,8 @@ export const useQuizStore = defineStore('quiz', () => {
             material: raw.material,
             options: c?.options ?? [],
             fill:
-                raw.task.type === 'fill_blank'
+                raw.task.type === 'fill_blank' ||
+                raw.task.type === COMPLETE_WORDS_TYPE
                     ? { text: c?.text ?? '', blanks: c?.blanks ?? [] }
                     : null,
         };
@@ -151,7 +204,7 @@ export const useQuizStore = defineStore('quiz', () => {
     }
 
     function toggle(i: number) {
-        if (checked.value || isFill.value) return;
+        if (checked.value || isFill.value || isWords.value) return;
         if (current.value?.task.type === 'multiple_choice') {
             const at = selected.value.indexOf(i);
             if (at === -1) selected.value.push(i);
@@ -164,11 +217,15 @@ export const useQuizStore = defineStore('quiz', () => {
     // Каждый ответ фиксируем в task_attempts: это фундамент для прогресса,
     // повторения тем и аналитики (сервер заодно обновляет user_stats).
     // Ошибка записи не должна ломать прохождение.
-    async function recordAttempt(task_id: number, correct: boolean) {
+    async function recordAttempt(
+        task_id: number,
+        correct: boolean,
+        points?: AttemptPoints,
+    ) {
         try {
             await $fetch('/api/attempts', {
                 method: 'POST',
-                body: { task_id, correct },
+                body: attemptBody(task_id, correct, points),
             });
         } catch (err) {
             console.error('attempt save failed:', err);
@@ -180,10 +237,11 @@ export const useQuizStore = defineStore('quiz', () => {
         if (!current.value) return;
         if (!checked.value) {
             checked.value = true;
-            if (isAnswerCorrect.value) correctCount.value++;
+            correctCount.value += currentPoints.value.score;
             void (recorder ?? recordAttempt)(
                 current.value.task.id,
                 isAnswerCorrect.value,
+                isWords.value ? currentPoints.value : undefined,
             );
             return;
         }
@@ -207,6 +265,10 @@ export const useQuizStore = defineStore('quiz', () => {
         current,
         isLast,
         isFill,
+        isWords,
+        totalPoints,
+        currentPoints,
+        currentWords,
         isAnswerCorrect,
         canAct,
         currentParts,

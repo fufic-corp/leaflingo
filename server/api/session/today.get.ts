@@ -4,6 +4,7 @@
 // не пересобирается при обновлении страницы.
 
 import { serverSupabaseClient, serverSupabaseUser } from '#supabase/server';
+import { COMPLETE_WORDS_TYPE, hasCompleteWords } from '#shared/utils/complete-words';
 import { EXAMS } from '#shared/utils/exams';
 import {
     builtInWritingPrompt,
@@ -27,12 +28,14 @@ const VALID_EXAMS: readonly string[] = EXAMS;
 // блока. Посчитанные минуты сохраняются в кусках и питают трек на фронте.
 // Writing идёт сверх бюджета квизов: его время — как в реальном экзамене
 // (shared/utils/writing.ts), поэтому сессия IELTS/TestDaF длиннее TOEFL.
+// Reading у TOEFL тоже не по бюджету: buildToeflReading.
 const QUIZ_BUDGET_SEC = 30 * 60;
 
 const TASK_SEC: Record<string, number> = {
     single_choice: 40,
     multiple_choice: 50,
     fill_blank: 60,
+    complete_words: 180, // текст целиком, ~10 слов
 };
 const DEFAULT_TASK_SEC = 45;
 
@@ -56,7 +59,8 @@ type TaskRow = {
 
 // Блок = материал + его вопросы (или одиночка) с оценкой времени.
 type Item = { ids: number[]; sec: number };
-type Bucket = { blocks: Item[]; singles: Item[] };
+// words — тексты с пропущенными буквами (только TOEFL reading).
+type Bucket = { blocks: Item[]; singles: Item[]; words: Item[] };
 
 export type SessionPart =
     | { key: QuizSkill; task_ids: number[]; minutes: number }
@@ -102,6 +106,18 @@ function buildPart(bucket: Bucket, budgetSec: number): Item {
     return { ids: [...warmup, ...core], sec };
 }
 
+// Reading дня у TOEFL: один текст с пропущенными буквами, затем один текст с
+// вопросами. Если чего-то из двух в базе нет — только другое.
+function buildToeflReading(bucket: Bucket): Item {
+    const picked = [shuffle(bucket.words)[0], shuffle(bucket.blocks)[0]].filter(
+        item => item !== undefined,
+    );
+    return {
+        ids: picked.flatMap(item => item.ids),
+        sec: picked.reduce((sum, item) => sum + item.sec, 0),
+    };
+}
+
 export default defineEventHandler(async event => {
     const user = await serverSupabaseUser(event).catch(() => null);
     if (!user)
@@ -128,7 +144,9 @@ export default defineEventHandler(async event => {
     const { data } = await client
         .from('tasks')
         .select('id, skill, type, material_id, materials(kind)')
-        .eq('exam', exam);
+        .eq('exam', exam)
+        .in('skill', QUIZ_SKILLS)
+        .order('id');
     const tasks = (data ?? []) as unknown as TaskRow[];
 
     const blockMaps: Record<QuizSkill, Map<number, Item>> = {
@@ -136,14 +154,18 @@ export default defineEventHandler(async event => {
         listening: new Map(),
     };
     const buckets: Record<QuizSkill, Bucket> = {
-        reading: { blocks: [], singles: [] },
-        listening: { blocks: [], singles: [] },
+        reading: { blocks: [], singles: [], words: [] },
+        listening: { blocks: [], singles: [], words: [] },
     };
     for (const t of tasks) {
         const skill = t.skill as QuizSkill;
         if (!QUIZ_SKILLS.includes(skill)) continue;
         const taskSec = TASK_SEC[t.type] ?? DEFAULT_TASK_SEC;
 
+        if (t.type === COMPLETE_WORDS_TYPE) {
+            buckets[skill].words.push({ ids: [t.id], sec: taskSec });
+            continue;
+        }
         if (t.material_id == null) {
             buckets[skill].singles.push({ ids: [t.id], sec: taskSec });
             continue;
@@ -168,7 +190,10 @@ export default defineEventHandler(async event => {
     // Бюджет квиз-кусков поровну между скиллами, у которых есть задания.
     // Пустые куски в сессию не попадают.
     const availableSkills = QUIZ_SKILLS.filter(
-        k => buckets[k].blocks.length || buckets[k].singles.length,
+        k =>
+            buckets[k].blocks.length ||
+            buckets[k].singles.length ||
+            buckets[k].words.length,
     );
     const quizBudget = availableSkills.length
         ? QUIZ_BUDGET_SEC / availableSkills.length
@@ -176,7 +201,10 @@ export default defineEventHandler(async event => {
 
     const parts: SessionPart[] = [];
     for (const key of availableSkills) {
-        const { ids, sec } = buildPart(buckets[key], quizBudget);
+        const { ids, sec } =
+            key === 'reading' && hasCompleteWords(exam)
+                ? buildToeflReading(buckets[key])
+                : buildPart(buckets[key], quizBudget);
         if (ids.length)
             parts.push({
                 key,

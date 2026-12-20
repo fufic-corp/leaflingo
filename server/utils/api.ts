@@ -67,6 +67,32 @@ export function parseExamValue(value: unknown): ExamValue {
     return value;
 }
 
+// Ответ квиза из тела запроса: { task_id, correct } или, у текстов с
+// пропущенными буквами, { task_id, score, max_score } — тогда correct = верны
+// все слова. Колонки баллов у обычных ответов не упоминаем.
+export function parseQuizAttempt(
+    body: Record<string, unknown> | null | undefined,
+): { task_id: number; correct: boolean; score?: number; max_score?: number } {
+    const task_id = parseId(body?.task_id, 'task_id');
+    if (body?.max_score == null) {
+        if (typeof body?.correct !== 'boolean')
+            throw createError({ statusCode: 400, statusMessage: 'invalid correct' });
+        return { task_id, correct: body.correct };
+    }
+    const score = Number(body.score);
+    const max_score = Number(body.max_score);
+    if (
+        !Number.isInteger(score) ||
+        !Number.isInteger(max_score) ||
+        max_score < 1 ||
+        max_score > 100 ||
+        score < 0 ||
+        score > max_score
+    )
+        throw createError({ statusCode: 400, statusMessage: 'invalid score' });
+    return { task_id, correct: score === max_score, score, max_score };
+}
+
 // Строка из тела запроса: обрезаем, пустая -> null (или 400, если обязательна).
 export function parseText(
     value: unknown,

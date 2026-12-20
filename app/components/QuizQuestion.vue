@@ -16,15 +16,22 @@
                 {{ current.task.task_text }}
             </p>
             <p
-                v-if="isMultiple"
+                v-if="isMultiple || isWords"
                 class="mt-1.5 text-sm text-neutral-400"
             >
-                Select all that apply
+                {{
+                    isWords
+                        ? 'Fill in the missing letters. Use the meaning of the text to work out each word.'
+                        : 'Select all that apply'
+                }}
             </p>
         </div>
 
+        <!-- пропущенные буквы; key — следующий текст с новым фокусом -->
+        <CompleteWords v-if="isWords" :key="current.task.id" />
+
         <!-- choice (single / multiple) -->
-        <div v-if="!isFill" class="-mx-4 flex flex-col gap-1">
+        <div v-else-if="!isFill" class="-mx-4 flex flex-col gap-1">
             <button
                 v-for="(opt, i) in current.options"
                 :key="i"
@@ -79,17 +86,10 @@
             <p
                 v-if="checked"
                 class="flex items-center gap-2 text-[15px] font-semibold"
-                :class="isAnswerCorrect ? 'text-emerald-600' : 'text-red-500'"
+                :class="feedback.color"
             >
-                <Icon
-                    :name="
-                        isAnswerCorrect
-                            ? 'tabler:circle-check-filled'
-                            : 'tabler:circle-x-filled'
-                    "
-                    :size="20"
-                />
-                {{ isAnswerCorrect ? 'Correct!' : 'Not quite' }}
+                <Icon :name="feedback.icon" :size="20" />
+                {{ feedback.text }}
             </p>
 
             <button
@@ -111,6 +111,8 @@ const {
     current,
     checked,
     isFill,
+    isWords,
+    currentPoints,
     isAnswerCorrect,
     canAct,
     isLast,
@@ -125,6 +127,27 @@ const isWord = computed(() => current.value?.task.type === 'word');
 const isMultiple = computed(
     () => current.value?.task.type === 'multiple_choice',
 );
+
+const feedback = computed(() => {
+    if (isAnswerCorrect.value)
+        return {
+            text: 'Correct!',
+            icon: 'tabler:circle-check-filled',
+            color: 'text-emerald-600',
+        };
+    const { score, max } = currentPoints.value;
+    if (isWords.value && score > 0)
+        return {
+            text: `${score} of ${max} words correct`,
+            icon: 'tabler:circle-half-2',
+            color: 'text-amber-600',
+        };
+    return {
+        text: 'Not quite',
+        icon: 'tabler:circle-x-filled',
+        color: 'text-red-500',
+    };
+});
 
 function rowClass(opt: QuizOption, i: number) {
     if (!checked.value) {

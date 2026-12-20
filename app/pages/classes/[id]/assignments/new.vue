@@ -151,6 +151,7 @@ const TYPE_LABEL: Record<string, string> = {
     single_choice: 'single',
     multiple_choice: 'multiple',
     fill_blank: 'blanks',
+    complete_words: 'missing letters',
 };
 const MATERIAL_ICON: Record<string, string> = {
     text: 'tabler:file-text',

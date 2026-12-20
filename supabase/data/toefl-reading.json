@@ -1,0 +1,376 @@
+{
+  "items": [
+    {
+      "type": "complete_words",
+      "title": "Honeybees at Work",
+      "text": "Honeybees live in large groups and depend on one another to survive. When a worker finds flo{wers} full of nec{tar}, she returns to the hi{ve} and performs a spe{cial} dance. The direction of her move{ments} shows the ot{her} bees which way to fly, and the len{gth} of the dance tells them how f{ar} they must travel. In this way, the whole col{ony} can collect fo{od} quickly without wasting energy."
+    },
+    {
+      "type": "complete_words",
+      "title": "Why We Sleep",
+      "text": "Sleep may look like a time when nothing happens, but the body is surprisingly busy. During the ni{ght}, the brain sorts through the events of the d{ay} and stores important memo{ries}. Muscles repair thems{elves}, and the body produces subst{ances} that help fight dis{ease}. People who sleep too lit{tle} often find it diff{icult} to concentrate, and they make more mist{akes} at work. For this reason, doctors recommend at least seven ho{urs} of sleep for most adults."
+    },
+    {
+      "type": "complete_words",
+      "title": "The Rise of Farming",
+      "text": "For most of human history, people moved from place to place in search of food. This cha{nged} when they learned to gr{ow} crops and keep ani{mals}. Farmers could produce more food than their own fami{lies} needed, so some people were fr{ee} to do other jobs, such as making to{ols} or building houses. Small vill{ages} slowly became towns, and tr{ade} between them increased. Over ti{me}, the largest towns developed into the world's first cit{ies}."
+    },
+    {
+      "type": "complete_words",
+      "title": "Life in the Desert",
+      "text": "Deserts receive very little rain, yet many plants manage to live there. Some have long ro{ots} that reach wa{ter} deep under the gro{und}. Others, such as the cactus, st{ore} moisture in their thick stems and use it during dry per{iods}. A cactus has sharp spines instead of wide lea{ves}, so it dries out less in the h{ot} sun. The spines also pro{tect} the plant from hun{gry} animals that would otherwise e{at} it."
+    },
+    {
+      "type": "complete_words",
+      "title": "How Glaciers Shape the Land",
+      "text": "A glacier is a huge mass of ice that moves slowly over land. It forms in pla{ces} where more sn{ow} falls in winter than melts in sum{mer}. Year after year, the layers grow hea{vier} and press everything below into so{lid} ice. As the glacier sli{des} down a moun{tain}, it picks up rocks and scrapes the ground ben{eath} it. After thou{sands} of years, this process can carve a deep val{ley} with steep sides."
+    },
+    {
+      "type": "complete_words",
+      "title": "The Printing Press",
+      "text": "Before the fifteenth century, most books in Europe were copied by hand. A single bo{ok} could take months to fin{ish}, so only wealthy people could aff{ord} one. The printing press made it poss{ible} to produce hundreds of copies in a sh{ort} time. As prices fell, more people learned to re{ad}, and new id{eas} spread quickly from one cou{ntry} to another. Many histo{rians} believe that few other inventions have had such a powerful eff{ect} on society."
+    },
+    {
+      "type": "passage",
+      "title": "Urban Heat Islands",
+      "text": "On a summer evening, the center of a large city can be several degrees warmer than the countryside around it. Scientists call this difference the urban heat island effect. Its main cause is the material from which cities are built. Asphalt and concrete absorb sunlight during the day and release the stored heat slowly after sunset, so the greatest difference in temperature is usually observed at night rather than at noon.\n\nThe loss of vegetation makes the problem worse. Trees and grass cool the air by releasing water vapor, but in many neighborhoods they have been replaced by roads and parking lots. Vehicles, factories, and air conditioners add still more heat. Ironically, the machines that keep people comfortable indoors make the streets outside even hotter.\n\nCities have begun to respond. Some paint roofs white so that they reflect sunlight, while others cover them with plants. Planting trees along streets is among the cheapest solutions, although young trees need years to grow before they provide much shade. Researchers therefore advise cities to combine several methods instead of relying on only one.",
+      "questions": [
+        {
+          "question": "What is the passage mainly about?",
+          "options": [
+            "The history of building materials used in cities",
+            "Why cities are warmer than nearby areas and how they can be cooled",
+            "How air conditioners have changed life in cities",
+            "Why people are moving from cities to the countryside"
+          ],
+          "answer": "Why cities are warmer than nearby areas and how they can be cooled"
+        },
+        {
+          "question": "According to the passage, when is the temperature difference between a city and the countryside usually greatest?",
+          "options": [
+            "Early in the morning",
+            "At noon",
+            "In the middle of the afternoon",
+            "At night"
+          ],
+          "answer": "At night"
+        },
+        {
+          "question": "The word \"observed\" in the passage is closest in meaning to",
+          "options": [
+            "noticed",
+            "obeyed",
+            "reduced",
+            "expected"
+          ],
+          "answer": "noticed"
+        },
+        {
+          "question": "Why does the author use the word \"Ironically\" when discussing air conditioners?",
+          "options": [
+            "Because they are rarely used in hot cities",
+            "Because they cost more than planting trees",
+            "Because they cool buildings but heat the streets outside",
+            "Because they work better in the countryside"
+          ],
+          "answer": "Because they cool buildings but heat the streets outside"
+        },
+        {
+          "question": "What does the passage suggest about planting trees along streets?",
+          "options": [
+            "It is too expensive for most cities.",
+            "It will not bring its full benefit immediately.",
+            "It works only together with white roofs.",
+            "It increases the amount of heat released at night."
+          ],
+          "answer": "It will not bring its full benefit immediately."
+        }
+      ]
+    },
+    {
+      "type": "passage",
+      "title": "The Octopus Brain",
+      "text": "The octopus has long puzzled biologists because its nervous system is organized so differently from our own. An octopus has about 500 million neurons, roughly as many as a dog, but only about a third of them are located in its brain. The rest are spread through its eight arms. As a result, each arm can taste, touch, and make simple movements without waiting for instructions from the brain.\n\nThis arrangement suits the animal's way of life. An octopus hunts by reaching into cracks between rocks, where it often cannot see its prey. An arm that can identify a crab by touch and seize it at once has a clear advantage. Meanwhile, the brain is free to watch for danger.\n\nOctopuses also appear to learn from experience. In laboratories they have opened jars to reach food and found their way through mazes. What makes these abilities remarkable is that most octopuses live only a year or two and receive no care from their parents. Unlike young mammals, they cannot copy older animals, so each one must work out the world for itself.",
+      "questions": [
+        {
+          "question": "What is the main purpose of the passage?",
+          "options": [
+            "To compare the diets of different sea animals",
+            "To explain how to keep octopuses in laboratories",
+            "To argue that octopuses are more intelligent than dogs",
+            "To describe the octopus's unusual nervous system and its ability to learn"
+          ],
+          "answer": "To describe the octopus's unusual nervous system and its ability to learn"
+        },
+        {
+          "question": "According to the passage, where are most of an octopus's neurons found?",
+          "options": [
+            "In its arms",
+            "In its brain",
+            "In its eyes",
+            "In its skin"
+          ],
+          "answer": "In its arms"
+        },
+        {
+          "question": "The word \"seize\" in the passage is closest in meaning to",
+          "options": [
+            "recognize",
+            "release",
+            "grab",
+            "avoid"
+          ],
+          "answer": "grab"
+        },
+        {
+          "question": "Why does the author mention cracks between rocks?",
+          "options": [
+            "To explain where octopuses lay their eggs",
+            "To show why it is useful for the arms to act on their own",
+            "To give an example of a maze used in experiments",
+            "To explain why octopuses live only a short time"
+          ],
+          "answer": "To show why it is useful for the arms to act on their own"
+        },
+        {
+          "question": "What can be inferred about young mammals from the passage?",
+          "options": [
+            "They have fewer neurons than octopuses.",
+            "They live for only one or two years.",
+            "They cannot solve problems in laboratories.",
+            "They can learn by watching older animals."
+          ],
+          "answer": "They can learn by watching older animals."
+        }
+      ]
+    },
+    {
+      "type": "passage",
+      "title": "The Invention of Standard Time",
+      "text": "In the early nineteenth century, every town in the United States kept its own time. Clocks were set by the position of the sun, so noon in one city might arrive several minutes earlier than noon in the next. Because people traveled slowly, these small differences hardly mattered.\n\nThe railroad changed everything. Trains covered long distances in a few hours, and a timetable based on dozens of local times was almost impossible to follow. Passengers missed connections, and, more seriously, two trains using the same track could collide if their crews' watches did not agree. In 1883, the railroad companies decided to act on their own. They divided the country into zones, and within each zone all stations used the same time.\n\nMost cities soon adopted railroad time, though not without protest. Some citizens complained that a private business had no right to replace the time given by the sun, and a few towns kept two clocks for years. The federal government did not make the zones official until 1918, long after most Americans had grown used to them.",
+      "questions": [
+        {
+          "question": "What is the passage mainly about?",
+          "options": [
+            "How railroads led to the use of time zones in the United States",
+            "How clocks were manufactured in the nineteenth century",
+            "Why railroad travel became less popular after 1883",
+            "How the federal government managed the railroads"
+          ],
+          "answer": "How railroads led to the use of time zones in the United States"
+        },
+        {
+          "question": "According to the passage, why did differences in local time not matter much in the early nineteenth century?",
+          "options": [
+            "Most people did not own clocks.",
+            "All towns used the same time.",
+            "People did not travel quickly.",
+            "The government corrected the differences."
+          ],
+          "answer": "People did not travel quickly."
+        },
+        {
+          "question": "What serious danger does the author mention in connection with local times?",
+          "options": [
+            "Passengers could lose their luggage.",
+            "Trains could crash into each other.",
+            "Stations could run out of fuel.",
+            "Crews could refuse to work."
+          ],
+          "answer": "Trains could crash into each other."
+        },
+        {
+          "question": "The word \"adopted\" in the passage is closest in meaning to",
+          "options": [
+            "questioned",
+            "forgot",
+            "invented",
+            "began to use"
+          ],
+          "answer": "began to use"
+        },
+        {
+          "question": "What can be inferred about the federal government's decision in 1918?",
+          "options": [
+            "It made official something that people were already doing.",
+            "It ended the use of time zones.",
+            "It was opposed by the railroad companies.",
+            "It forced towns to set their clocks by the sun."
+          ],
+          "answer": "It made official something that people were already doing."
+        }
+      ]
+    },
+    {
+      "type": "passage",
+      "title": "Seeds in the Ice",
+      "text": "Deep inside a mountain on a Norwegian island in the Arctic, more than a million packets of seeds lie in frozen storage. The Svalbard Global Seed Vault opened in 2008 as a backup for the world's other seed collections. Countries send copies of their seeds there, and if a local collection is destroyed by war, fire, or simple equipment failure, the lost varieties can be replaced.\n\nThe location was chosen with care. The surrounding rock is permanently frozen, so the seeds would stay cold for a long time even if the electricity failed. The site is also high above sea level, which protects it from flooding.\n\nWhy does this variety matter? Modern farming depends on a small number of highly productive crops. When a new disease or a change in climate threatens them, plant scientists look for useful qualities, such as resistance to drought, in older varieties that farmers no longer grow. Once such a variety disappears, its qualities are gone for good. The vault has already proved its worth: researchers who had lost access to their collection in Syria withdrew seeds in 2015 and used them to rebuild it elsewhere.",
+      "questions": [
+        {
+          "question": "What is the main function of the Svalbard Global Seed Vault?",
+          "options": [
+            "To sell seeds to farmers in cold countries",
+            "To develop new and more productive crops",
+            "To keep spare copies of seeds from other collections",
+            "To study how plants grow in the Arctic"
+          ],
+          "answer": "To keep spare copies of seeds from other collections"
+        },
+        {
+          "question": "According to the passage, what would happen if the vault lost its electricity?",
+          "options": [
+            "The seeds would stay cold for a long time.",
+            "The vault would be flooded.",
+            "The seeds would begin to grow at once.",
+            "The seeds would be sent back to their countries."
+          ],
+          "answer": "The seeds would stay cold for a long time."
+        },
+        {
+          "question": "Why are older plant varieties important to scientists?",
+          "options": [
+            "They are more productive than modern crops.",
+            "They are cheaper to store than modern crops.",
+            "They are preferred by most farmers today.",
+            "They may have qualities that modern crops need."
+          ],
+          "answer": "They may have qualities that modern crops need."
+        },
+        {
+          "question": "The phrase \"for good\" in the passage is closest in meaning to",
+          "options": [
+            "for a useful reason",
+            "forever",
+            "by accident",
+            "in good condition"
+          ],
+          "answer": "forever"
+        },
+        {
+          "question": "Why does the author mention the collection in Syria?",
+          "options": [
+            "To explain where the first seeds in the vault came from",
+            "To show that the vault is difficult to reach",
+            "To give an example of the vault being useful in practice",
+            "To compare farming in Syria and in Norway"
+          ],
+          "answer": "To give an example of the vault being useful in practice"
+        }
+      ]
+    },
+    {
+      "type": "passage",
+      "title": "The Power of Background Music",
+      "text": "Walk into almost any store and you will hear music. Few customers pay attention to it, yet research suggests that it can influence what they do. In a well-known study from the 1980s, a supermarket played slow music on some days and fast music on others. When the music was slow, shoppers walked more slowly and bought more. Most of them, when asked, could not say whether any music had been playing.\n\nThe type of music may matter as well. In another experiment, a shop selling wine played French music on some days and German music on others. French wine sold better on the French days, and German wine on the German days. Again, few buyers believed that the music had affected their choice.\n\nSuch results should be treated with caution. Many of these studies were small, and shoppers in one country may not behave like shoppers in another. Loud or unpopular music can even drive customers away. Still, the findings raise an interesting question about how many of our everyday decisions are shaped by things we never notice.",
+      "questions": [
+        {
+          "question": "What is the main idea of the passage?",
+          "options": [
+            "Stores should stop playing music because customers find it annoying.",
+            "Music may affect shoppers without their being aware of it.",
+            "French music is more popular than German music.",
+            "Customers prefer stores with fast music."
+          ],
+          "answer": "Music may affect shoppers without their being aware of it."
+        },
+        {
+          "question": "What happened in the supermarket study when slow music was played?",
+          "options": [
+            "Shoppers left the store sooner.",
+            "Shoppers complained that the music made it hard to concentrate.",
+            "Shoppers bought less than usual.",
+            "Shoppers moved more slowly and bought more."
+          ],
+          "answer": "Shoppers moved more slowly and bought more."
+        },
+        {
+          "question": "What did the two experiments have in common?",
+          "options": [
+            "Most customers did not realize that the music had influenced them.",
+            "Both were carried out in the same supermarket over several years.",
+            "Both compared slow music with fast music.",
+            "Both showed that music has no effect on sales."
+          ],
+          "answer": "Most customers did not realize that the music had influenced them."
+        },
+        {
+          "question": "The phrase \"treated with caution\" in the passage suggests that the results",
+          "options": [
+            "are certainly false",
+            "should be kept secret",
+            "should not be accepted too quickly",
+            "apply to every country"
+          ],
+          "answer": "should not be accepted too quickly"
+        },
+        {
+          "question": "Why does the author mention loud or unpopular music?",
+          "options": [
+            "To show that music does not always help a store",
+            "To explain why the studies were small",
+            "To describe the music used in the wine shop",
+            "To recommend a kind of music for supermarkets"
+          ],
+          "answer": "To show that music does not always help a store"
+        }
+      ]
+    },
+    {
+      "type": "passage",
+      "title": "How Rivers Change Course",
+      "text": "On a map, a river looks like a permanent line. In reality, rivers that cross flat land are always moving. Water flows faster along the outside of a bend than along the inside. The fast water wears away the outer bank, while the slow water drops sand and mud along the inner one. Year by year, a gentle curve becomes a wide loop called a meander.\n\nEventually, the two ends of a loop may come so close together that only a narrow strip of land separates them. During a flood, the river can break through this strip and take the shorter path. The old loop is cut off and becomes a curved lake, known as an oxbow lake. With no river to feed it, the lake gradually fills with mud and plants until it disappears.\n\nThese changes can cause trouble for people. Borders that were drawn along a river may suddenly lie on dry land, and towns that once had a busy port may find themselves far from the water. Engineers can hold a river in place with stone walls, but the walls are costly and often cause faster erosion farther downstream.",
+      "questions": [
+        {
+          "question": "What does the passage mainly explain?",
+          "options": [
+            "How engineers build ports on rivers",
+            "Why some rivers are longer than others",
+            "How rivers on flat land shift over time and why it matters",
+            "How floods can be predicted"
+          ],
+          "answer": "How rivers on flat land shift over time and why it matters"
+        },
+        {
+          "question": "According to the passage, what happens along the inside of a bend?",
+          "options": [
+            "Sand and mud are left behind.",
+            "The bank is slowly worn away by the fast water.",
+            "The water flows fastest.",
+            "A stone wall forms naturally."
+          ],
+          "answer": "Sand and mud are left behind."
+        },
+        {
+          "question": "How does an oxbow lake form?",
+          "options": [
+            "Engineers block part of a river.",
+            "Two rivers join after heavy rain.",
+            "A river dries up in the summer.",
+            "A river cuts through a narrow strip of land and leaves a loop behind."
+          ],
+          "answer": "A river cuts through a narrow strip of land and leaves a loop behind."
+        },
+        {
+          "question": "The word \"gradually\" in the passage is closest in meaning to",
+          "options": [
+            "suddenly",
+            "little by little",
+            "completely",
+            "from time to time"
+          ],
+          "answer": "little by little"
+        },
+        {
+          "question": "What does the author suggest about building stone walls along a river?",
+          "options": [
+            "It may solve a problem in one place but create one in another.",
+            "It is the cheapest and most reliable way for towns to prevent floods.",
+            "It helps oxbow lakes last longer.",
+            "It is no longer done by engineers."
+          ],
+          "answer": "It may solve a problem in one place but create one in another."
+        }
+      ]
+    }
+  ]
+}

@@ -3,8 +3,8 @@
 **Learn languages, the natural way.**
 
 Leaflingo is a web platform for studying languages and preparing for
-international language exams. It currently supports **English (IELTS)** and
-**German (TestDaF)**, with a switcher for picking the language and exam you are
+international language exams. It currently supports **English (IELTS)**,
+**German (TestDaF)** and **English (TOEFL)** with a switcher for picking the language and exam you are
 practicing.
 
 ## What it does
@@ -15,7 +15,7 @@ practicing.
   every configured material type (text and audio), with a varying number of
   questions per type.
 - **Reading** — comprehension questions based on text passages.
-- **Listening** — questions based on audio recordings *and* video clips.
+- **Listening** — questions based on audio recordings _and_ video clips.
 - **Writing** — an essay prompt with a writing area and submission.
 - **Results** — a score screen with a mood emoji fetched from an external API
   that reflects how well you did.
@@ -55,12 +55,12 @@ Copy the example file and fill in your Supabase credentials:
 cp .env.example .env
 ```
 
-| Variable              | Description                                        |
-| --------------------- | -------------------------------------------------- |
-| `SUPABASE_URL`        | Your Supabase project URL                          |
-| `SUPABASE_KEY`        | Supabase anon (public) key                         |
-| `SUPABASE_SECRET_KEY` | Supabase service-role key (server-side use)        |
-| `GPT_API_SECRETE_KEY` | API key for AI features (optional)                 |
+| Variable              | Description                                 |
+| --------------------- | ------------------------------------------- |
+| `SUPABASE_URL`        | Your Supabase project URL                   |
+| `SUPABASE_KEY`        | Supabase anon (public) key                  |
+| `SUPABASE_SECRET_KEY` | Supabase service-role key (server-side use) |
+| `GPT_API_SECRETE_KEY` | API key for AI features (optional)          |
 
 ### 3. Apply the database schema
 

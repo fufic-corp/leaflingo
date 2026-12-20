@@ -11,6 +11,7 @@ import { serverSupabaseServiceRole } from '#supabase/server';
 import type { H3Event } from 'h3';
 import type { Database } from '../../app/types/database.types';
 import type { ExamValue } from '#shared/utils/exams';
+import { attemptPoints, type AttemptPoints } from '#shared/utils/homework';
 import {
     CEFR_LEVELS,
     LEVEL_WINDOW,
@@ -75,12 +76,12 @@ async function computeQuizStats(
 ): Promise<QuizStats> {
     // Первая попытка по каждому заданию, в порядке времени. Повторные не
     // берём: после Check правильный ответ уже виден, и уровень завышался бы.
-    const firstTries = new Map<number, { skill: string; correct: boolean }>();
+    const firstTries = new Map<number, { skill: string; points: AttemptPoints }>();
     for (let from = 0; ; from += PAGE) {
         // user_id — явно: викладачу RLS показывает и попытки его учеников.
         const { data, error } = await client
             .from('task_attempts')
-            .select('task_id, correct, tasks!inner(skill)')
+            .select('task_id, correct, score, max_score, tasks!inner(skill)')
             .eq('user_id', userId)
             .eq('tasks.exam', exam)
             .in('tasks.skill', ['reading', 'listening'])
@@ -92,7 +93,7 @@ async function computeQuizStats(
             if (!firstTries.has(a.task_id))
                 firstTries.set(a.task_id, {
                     skill: a.tasks.skill,
-                    correct: a.correct === true,
+                    points: attemptPoints(a),
                 });
         if (data.length < PAGE) break;
     }
@@ -100,12 +101,13 @@ async function computeQuizStats(
     const summary = (skill: QuizSkill) => {
         const tries = [...firstTries.values()].filter(t => t.skill === skill);
         const recent = tries.slice(-LEVEL_WINDOW);
-        const correct = recent.filter(t => t.correct).length;
+        const sum = (key: keyof AttemptPoints) =>
+            recent.reduce((n, t) => n + t.points[key], 0);
         return {
             completed: tries.length,
             level:
                 recent.length >= MIN_TASKS_FOR_LEVEL
-                    ? levelFromAccuracy(exam, correct / recent.length)
+                    ? levelFromAccuracy(exam, sum('score') / sum('max'))
                     : null,
         };
     };

@@ -31,6 +31,12 @@
             @saved="task_num_display"
         />
 
+        <!-- TOEFL Reading: импорт текстов; вручную вопросы — формой ниже -->
+        <AdminToeflReading
+            v-if="selectedSkill === 'reading' && hasCompleteWords(selectedExam)"
+            @saved="onImported"
+        />
+
         <!-- Material (по желанию) -->
         <fieldset
             v-if="!isWriting"
@@ -198,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasCompleteWords } from '#shared/utils/complete-words';
 import type { Database } from '~/types/database.types';
 
 const supabase = useSupabaseClient<Database>();
@@ -271,6 +278,12 @@ async function loadMaterials() {
         .select('id, title, kind')
         .order('id', { ascending: false });
     existingMaterials.value = data ?? [];
+}
+
+// Импорт добавил задания и тексты — обновить счётчик и список материалов.
+function onImported() {
+    task_num_display();
+    loadMaterials();
 }
 
 function onFile(e: Event) {

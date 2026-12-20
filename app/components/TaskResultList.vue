@@ -31,6 +31,13 @@
                         >
                             {{ t.result.submissions[0].review.assessment.cefr }}
                         </span>
+                        <!-- Текст с пропущенными буквами: верных слов из всех -->
+                        <span
+                            v-if="t.result && t.result.last_points.max > 1"
+                            class="shrink-0 rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs font-bold text-neutral-600"
+                        >
+                            {{ t.result.last_points.score }}/{{ t.result.last_points.max }}
+                        </span>
                         <span class="pt-0.5 text-xs text-neutral-400">
                             <template v-if="t.result">
                                 <template v-if="t.result.attempts > 1">{{ t.result.attempts }} attempts · </template>
@@ -87,6 +94,9 @@ function toggle(id: number) {
 
 function icon(r: TaskResult | null) {
     if (!r) return { name: 'tabler:circle-dashed', color: 'text-neutral-300' };
+    // Часть слов верна — не ошибка целиком.
+    if (r.last_correct === false && r.last_points.score > 0)
+        return { name: 'tabler:circle-half-2', color: 'text-amber-500' };
     if (r.last_correct === false) return { name: 'tabler:circle-x-filled', color: 'text-red-500' };
     return { name: 'tabler:circle-check-filled', color: 'text-emerald-500' };
 }

@@ -348,7 +348,9 @@ export type Database = {
           assignment_id: number | null
           correct: boolean | null
           id: number
+          max_score: number | null
           review: Json | null
+          score: number | null
           task_id: number
           user_id: string
         }
@@ -358,7 +360,9 @@ export type Database = {
           assignment_id?: number | null
           correct?: boolean | null
           id?: never
+          max_score?: number | null
           review?: Json | null
+          score?: number | null
           task_id: number
           user_id?: string
         }
@@ -368,7 +372,9 @@ export type Database = {
           assignment_id?: number | null
           correct?: boolean | null
           id?: never
+          max_score?: number | null
           review?: Json | null
+          score?: number | null
           task_id?: number
           user_id?: string
         }

@@ -68,7 +68,7 @@
         </template>
 
         <div v-else-if="finished" class="flex flex-1 flex-col items-center justify-center gap-8">
-            <Result :total="items.length" :correct="correctCount" />
+            <Result :total="totalPoints" :correct="correctCount" />
             <p v-if="saveFailed" class="text-sm text-red-500">
                 Some answers could not be saved. Check your connection and try again.
             </p>
@@ -85,7 +85,8 @@
 
 <script setup lang="ts">
 import { findWritingType, TASK_PROMPT_PREFIX, WRITING_TASK_TYPE } from '#shared/utils/writing';
-import type { QuizRawItem, QuizRawTask, QuizMaterial } from '~/stores/quiz';
+import type { AttemptPoints } from '#shared/utils/homework';
+import { attemptBody, type QuizRawItem, type QuizRawTask, type QuizMaterial } from '~/stores/quiz';
 
 // Прохождение домашки теми же экранами, что и тренировка: сначала вопросы
 // (движок квиза), затем письменные задания (WritingTask) по одному. Текст
@@ -113,7 +114,7 @@ const route = useRoute();
 const id = computed(() => Number(route.params.id));
 
 const quiz = useQuizStore();
-const { items, index, finished, correctCount } = storeToRefs(quiz);
+const { items, index, finished, correctCount, totalPoints } = storeToRefs(quiz);
 
 const loading = ref(true);
 const error = ref('');
@@ -140,11 +141,11 @@ function nextWriting() {
     page.value?.closest('main')?.scrollTo({ top: 0 });
 }
 
-async function recordAnswer(taskId: number, correct: boolean) {
+async function recordAnswer(taskId: number, correct: boolean, points?: AttemptPoints) {
     try {
         await $fetch(`/api/assignments/${id.value}/attempts`, {
             method: 'POST',
-            body: { task_id: taskId, correct },
+            body: attemptBody(taskId, correct, points),
         });
     } catch (e) {
         console.error('assignment attempt save failed:', e);
